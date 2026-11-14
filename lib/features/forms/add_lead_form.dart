@@ -185,6 +185,7 @@ class _AddLeadFormState extends State<_AddLeadForm> {
         'source_detail': _source,
         'service_codes': code == null ? <String>[] : [code],
         'status': _status,
+        'approval_status': 'pending',
         'budget_pkr': budget,
         'notes': _n(_notes),
         'social_links': _socialMap(),

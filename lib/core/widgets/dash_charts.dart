@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../constants/app_colors.dart';
+import '../../app_theme.dart'; // Theme import
 
 TextPainter _label(String text, Color color, double size,
     {FontWeight weight = FontWeight.w500}) {
@@ -55,8 +55,17 @@ class GrowthChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final sig = '${sales.join(",")}|${target.join(",")}';
+
+    // Theme colors
+    final teal = AppThemes.current.tealHighlight;
+    final gold = AppThemes.current.goldLight;
+    // Grid ko thora dark kiya taake light mode mein saaf nazar aaye
+    final gridColor = AppThemes.current.isDark
+        ? AppThemes.current.borderColor
+        : AppThemes.current.borderColor.withValues(alpha: 0.8);
+    final textColor = AppThemes.current.textMuted;
+
     return TweenAnimationBuilder<double>(
       key: ValueKey(sig),
       tween: Tween<double>(begin: 0, end: 1),
@@ -71,10 +80,10 @@ class GrowthChart extends StatelessWidget {
             sales: sales,
             target: target,
             progress: t,
-            line: AppColors.mint,
-            pace: AppColors.gold,
-            grid: theme.dividerColor,
-            text: theme.hintColor,
+            line: teal,
+            pace: gold,
+            grid: gridColor,
+            text: textColor,
           ),
         ),
       ),
@@ -192,7 +201,8 @@ class _GrowthPainter extends CustomPainter {
 
     for (final p in pts) {
       if (p.dx > size.width * progress) continue;
-      canvas.drawCircle(p, 5.5, Paint()..color = Colors.white);
+      // Dot ke border ko card ke background se match kiya
+      canvas.drawCircle(p, 5.5, Paint()..color = AppThemes.current.glassBg);
       canvas.drawCircle(p, 3.6, Paint()..color = line);
     }
     canvas.restore();
@@ -224,7 +234,13 @@ class ActivityChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    // Theme colors
+    final gridColor = AppThemes.current.isDark
+        ? AppThemes.current.borderColor
+        : AppThemes.current.borderColor.withValues(alpha: 0.8);
+    final textColor = AppThemes.current.textMuted;
+    final valueTextColor = AppThemes.current.textMain;
+
     return TweenAnimationBuilder<double>(
       key: ValueKey(values.join(',')),
       tween: Tween<double>(begin: 0, end: 1),
@@ -238,9 +254,9 @@ class ActivityChart extends StatelessWidget {
             labels: labels,
             values: values,
             progress: t,
-            grid: theme.dividerColor,
-            text: theme.hintColor,
-            valueText: theme.colorScheme.onSurface,
+            grid: gridColor,
+            text: textColor,
+            valueText: valueTextColor,
           ),
         ),
       ),
@@ -291,6 +307,11 @@ class _ActivityPainter extends CustomPainter {
       canvas.drawLine(Offset(8, y), Offset(size.width - 8, y), gp);
     }
 
+    // Theme colors for bars
+    final teal = AppThemes.current.tealHighlight;
+    final tealDark = Color.lerp(teal, Colors.black, 0.3)!;
+    final tealLight = Color.lerp(teal, Colors.white, 0.3)!;
+
     final baseY = top + h;
     for (var i = 0; i < n; i++) {
       final cx = left + slot * i + slot / 2;
@@ -313,7 +334,7 @@ class _ActivityPainter extends CustomPainter {
           ..lineTo(x + barW + dx, baseY - dy)
           ..lineTo(x + barW, baseY)
           ..close(),
-        Paint()..color = AppColors.forest.withValues(alpha: 0.95),
+        Paint()..color = tealDark,
       );
       // top face
       canvas.drawPath(
@@ -323,7 +344,7 @@ class _ActivityPainter extends CustomPainter {
           ..lineTo(x + barW + dx, y - dy)
           ..lineTo(x + barW, y)
           ..close(),
-        Paint()..color = AppColors.mintLight,
+        Paint()..color = tealLight,
       );
       // front face
       final front = RRect.fromRectAndCorners(
@@ -334,10 +355,10 @@ class _ActivityPainter extends CustomPainter {
       canvas.drawRRect(
         front,
         Paint()
-          ..shader = const LinearGradient(
+          ..shader = LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [AppColors.mintBright, AppColors.mint, AppColors.forest],
+            colors: [tealLight, teal, tealDark],
           ).createShader(front.outerRect),
       );
 
@@ -369,8 +390,16 @@ class TargetRing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final p = (percent / 100).clamp(0.0, 1.0);
+
+    // Theme colors
+    // Light mode mein track ko thora zyada visible kiya
+    final trackColor = AppThemes.current.isDark
+        ? AppThemes.current.glassBg
+        : AppThemes.current.borderColor.withValues(alpha: 0.5);
+    final textColor = AppThemes.current.textMain;
+    final hintColor = AppThemes.current.textMuted;
+
     return TweenAnimationBuilder<double>(
       key: ValueKey(percent),
       tween: Tween<double>(begin: 0, end: p),
@@ -385,9 +414,7 @@ class TargetRing extends StatelessWidget {
               size: Size(size, size),
               painter: _RingPainter(
                 value: v,
-                track: theme.brightness == Brightness.dark
-                    ? AppColors.darkSurface2
-                    : const Color(0xFFE5F2EE),
+                track: trackColor,
               ),
             ),
             Column(mainAxisSize: MainAxisSize.min, children: [
@@ -395,12 +422,12 @@ class TargetRing extends StatelessWidget {
                   style: TextStyle(
                       fontSize: size * 0.19,
                       fontWeight: FontWeight.w800,
-                      color: theme.colorScheme.onSurface)),
+                      color: textColor)),
               Text('ACHIEVED',
                   style: TextStyle(
                       fontSize: size * 0.065,
                       letterSpacing: 1,
-                      color: theme.hintColor)),
+                      color: hintColor)),
             ]),
           ]),
         );
@@ -432,13 +459,18 @@ class _RingPainter extends CustomPainter {
     if (value <= 0) return;
     final sweep = 2 * math.pi * value;
 
+    // Theme colors for ring
+    final teal = AppThemes.current.tealHighlight;
+    final tealDark = Color.lerp(teal, Colors.black, 0.3)!;
+    final tealLight = Color.lerp(teal, Colors.white, 0.3)!;
+
     canvas.drawArc(
       rect,
       -math.pi / 2,
       sweep,
       false,
       Paint()
-        ..color = AppColors.mint.withValues(alpha: 0.45)
+        ..color = teal.withValues(alpha: 0.45)
         ..style = PaintingStyle.stroke
         ..strokeWidth = stroke
         ..strokeCap = StrokeCap.round
@@ -453,7 +485,7 @@ class _RingPainter extends CustomPainter {
         ..shader = SweepGradient(
           startAngle: 0,
           endAngle: 2 * math.pi,
-          colors: const [AppColors.forest, AppColors.mint, AppColors.mintBright],
+          colors: [tealDark, teal, tealLight],
           transform: const GradientRotation(-math.pi / 2),
         ).createShader(rect)
         ..style = PaintingStyle.stroke
@@ -485,11 +517,16 @@ class FunnelBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final ratio = max <= 0 ? 0.0 : (value / max).clamp(0.0, 1.0);
-    final trackColor = theme.brightness == Brightness.dark
-        ? AppColors.darkSurface2
-        : AppColors.lightSurface2;
+
+    // Theme colors
+    final trackColor = AppThemes.current.isDark
+        ? AppThemes.current.glassBg
+        : AppThemes.current.borderColor.withValues(alpha: 0.5);
+    final textColor = AppThemes.current.textMuted;
+    final valueColor = AppThemes.current.textMain;
+    final teal = AppThemes.current.tealHighlight;
+    final tealDark = Color.lerp(teal, Colors.black, 0.3)!;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
@@ -498,7 +535,7 @@ class FunnelBar extends StatelessWidget {
           width: 108,
           child: Text(label,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12, color: theme.hintColor)),
+              style: TextStyle(fontSize: 12, color: textColor)),
         ),
         Expanded(
           child: TweenAnimationBuilder<double>(
@@ -518,11 +555,11 @@ class FunnelBar extends StatelessWidget {
                 child: Container(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(8),
-                    gradient: const LinearGradient(
-                        colors: [AppColors.forest, AppColors.mint]),
+                    gradient: LinearGradient(
+                        colors: [tealDark, teal]),
                     boxShadow: [
                       BoxShadow(
-                        color: AppColors.mint.withValues(alpha: 0.45),
+                        color: teal.withValues(alpha: 0.45),
                         blurRadius: 8,
                         offset: const Offset(0, 3),
                       ),
@@ -537,7 +574,7 @@ class FunnelBar extends StatelessWidget {
           width: 34,
           child: Text('$value',
               textAlign: TextAlign.right,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: valueColor)),
         ),
       ]),
     );

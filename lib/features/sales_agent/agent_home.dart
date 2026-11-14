@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/constants/app_colors.dart';
+import '../../app_theme.dart'; // Theme import add kiya
 import '../../core/widgets/app_shell.dart';
 import '../../models/profile.dart';
 import '../calendar/calendar_page.dart';
@@ -12,9 +12,11 @@ import '../meetings/meetings_page.dart';
 import '../quotations/quotations_page.dart';
 import '../tasks/tasks_page.dart';
 import 'dashboard_page.dart';
-import 'profile_page.dart'; // Naya Profile page (jo humne abhi banaya)
+import 'profile_page.dart';
 import '../workspace/notifications_page.dart';
 import '../leads/walking_leads_page.dart';
+import '../workspace/performance_page.dart';
+import '../workspace/activity_page.dart';
 
 class AgentHome extends ConsumerWidget {
   const AgentHome({super.key, required this.profile});
@@ -36,12 +38,7 @@ class AgentHome extends ConsumerWidget {
         NavItem('Quotations', Icons.description_outlined, glyph: '▤'),
         NavItem('Deals', Icons.handshake_outlined, glyph: '◇'),
         NavItem('My Performance', Icons.insights_outlined, glyph: '▥'),
-        NavItem(
-          'Notifications',
-          Icons.notifications_none,
-          glyph: '♢',
-          // Agar aapke dashboard se count mil raha ho toh yahan pass kar sakte hain
-        ),
+        NavItem('Notifications', Icons.notifications_none, glyph: '♢'),
         NavItem('Activity History', Icons.history, glyph: '↺'),
         NavItem('My Profile', Icons.person_outline, glyph: '◎'),
       ],
@@ -54,34 +51,11 @@ class AgentHome extends ConsumerWidget {
         const CalendarPage(),
         QuotationsPage(),
         const DealsPage(),
-        const _PlaceholderPage('My Performance'),
+        PerformancePage(profile: profile),
         const NotificationsPage(),
-        const _PlaceholderPage('Activity History'),
-        const ProfilePage(), // Yahan naya profile page lag gaya
+        const ActivityPage(),
+        const ProfilePage(),
       ],
-    );
-  }
-}
-
-// Ye class un pages ke liye hai jo abhi bane nahi hain
-class _PlaceholderPage extends StatelessWidget {
-  const _PlaceholderPage(this.title);
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.construction, size: 60, color: AppColors.orange),
-          const SizedBox(height: 16),
-          Text('$title is coming soon',
-              style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 8),
-          const Text('This page is being built and will be available in the next update.'),
-        ],
-      ),
     );
   }
 }

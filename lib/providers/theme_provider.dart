@@ -2,33 +2,64 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// Light / dark mode. Starts light (like the HTML), is set from the value
-/// saved in profiles.theme after login, and the toggle saves it back.
-class ThemeModeNotifier extends Notifier<ThemeMode> {
-  @override
-  ThemeMode build() => ThemeMode.light;
+import '../app_theme.dart'; // Path apne project ke mutabiq check kar lein
 
-  void setFromProfile(String? theme) {
-    state = theme == 'dark' ? ThemeMode.dark : ThemeMode.light;
+/// Theme Manager jo AppThemes ki list handle karta hai.
+class ThemeModeNotifier extends Notifier<ThemeModel> {
+  @override
+  ThemeModel build() {
+    // Shuru mein Default Theme (Cyber Dark) return karein
+    return AppThemes.allThemes[0];
   }
 
-  Future<void> toggle() async {
-    final next = state == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
-    state = next;
+  /// Profile se theme set karein (jab user login kare)
+  void setFromProfile(String? themeName) {
+    if (themeName == null) return;
+
+    // Agar DB mein theme ka naam 'dark' ya 'light' hai, toh usko AppThemes se match karein
+    if (themeName == 'dark') {
+      setTheme('Cyber Dark');
+    } else if (themeName == 'light') {
+      setTheme('Clean Light');
+    } else {
+      // Agar direct theme ka naam (jaise 'Cyber Dark') save hai
+      setTheme(themeName);
+    }
+  }
+
+  /// Dropdown se nayi theme set karein
+  void setTheme(String themeName) {
+    final selectedTheme = AppThemes.allThemes.firstWhere(
+          (t) => t.name == themeName,
+      orElse: () => AppThemes.allThemes[0], // Agar naam na mile toh default
+    );
+
+    AppThemes.current = selectedTheme;
+    state = selectedTheme; // UI ko update karne ke liye
+
+    // Database mein save karein
+    _saveThemeToDatabase(themeName);
+  }
+
+  /// Light / Dark toggle karne ke liye (agar purana button use ho raha ho)
+  void toggle() {
+    final nextThemeName = AppThemes.current.isDark ? 'Clean Light' : 'Cyber Dark';
+    setTheme(nextThemeName);
+  }
+
+  /// Supabase mein theme ka naam save karein
+  Future<void> _saveThemeToDatabase(String themeName) async {
     try {
       final db = Supabase.instance.client;
       final uid = db.auth.currentUser?.id;
       if (uid != null) {
-        await db
-            .from('profiles')
-            .update({'theme': next == ThemeMode.dark ? 'dark' : 'light'}).eq(
-            'id', uid);
+        await db.from('profiles').update({'theme': themeName}).eq('id', uid);
       }
     } catch (_) {
-      // The screen already changed; saving is best effort.
+      // Agar DB update fail ho jaye toh app crash na ho
     }
   }
 }
 
 final themeModeProvider =
-NotifierProvider<ThemeModeNotifier, ThemeMode>(ThemeModeNotifier.new);
+NotifierProvider<ThemeModeNotifier, ThemeModel>(ThemeModeNotifier.new);

@@ -23,11 +23,11 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   String? _errorMessage;
   String? _email;
   String? _role;
+  String? _avatarUrl;
 
   @override
   void initState() {
     super.initState();
-    // addPostFrameCallback ensure karta hai ke UI pehle render ho, phir data load ho
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadProfile();
     });
@@ -38,7 +38,11 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       final db = Supabase.instance.client;
       final uid = db.auth.currentUser!.id;
 
-      final p = await db.from('profiles').select('full_name, phone, city, email, role').eq('id', uid).maybeSingle();
+      final p = await db
+          .from('profiles')
+          .select('full_name, phone, city, email, role, avatar_url')
+          .eq('id', uid)
+          .maybeSingle();
 
       if (mounted) {
         setState(() {
@@ -48,6 +52,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             _city.text = p['city'] ?? '';
             _email = p['email'];
             _role = p['role'];
+            _avatarUrl = p['avatar_url'];
           }
           _isLoading = false;
         });
@@ -83,7 +88,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Profile updated')),
+          const SnackBar(content: Text('Profile updated successfully')),
         );
       }
     } catch (e) {
@@ -100,6 +105,10 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    // Agent Branding Colors
+    final primaryTeal = isDark ? const Color(0xFF5EEAD4) : const Color(0xFF0F766E);
 
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
@@ -140,55 +149,125 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            const PageHead('My Profile', 'Your identity and personal sales settings.'),
-            const SizedBox(height: 20),
+            // Header
+            Text(
+              'JAFFAR SALES CRM / WORKSPACE',
+              style: TextStyle(fontSize: 11, letterSpacing: 1.4, fontWeight: FontWeight.w700, color: theme.hintColor),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'My Profile',
+              style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800),
+            ),
+            Text(
+              'Manage your personal information and account preferences.',
+              style: TextStyle(color: theme.hintColor),
+            ),
+            const SizedBox(height: 30),
 
-            // Avatar & Info
+            // Avatar & Upload Image Section (Bina bara banner ke)
             Center(
               child: Column(
                 children: [
-                  CircleAvatar(
-                    radius: 40,
-                    backgroundColor: AppColors.primary.withValues(alpha: 0.1),
-                    child: Text(
-                      _name.text.isNotEmpty ? _name.text[0].toUpperCase() : 'J',
-                      style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: AppColors.primary),
-                    ),
+                  Stack(
+                    children: [
+                      CircleAvatar(
+                        radius: 50,
+                        backgroundColor: primaryTeal.withValues(alpha: 0.15),
+                        backgroundImage: _avatarUrl != null && _avatarUrl!.isNotEmpty
+                            ? NetworkImage(_avatarUrl!)
+                            : null,
+                        child: (_avatarUrl == null || _avatarUrl!.isEmpty)
+                            ? Text(
+                          _name.text.isNotEmpty ? _name.text[0].toUpperCase() : 'U',
+                          style: TextStyle(fontSize: 36, fontWeight: FontWeight.bold, color: primaryTeal),
+                        )
+                            : null,
+                      ),
+                      Positioned(
+                        bottom: 0,
+                        right: 0,
+                        child: CircleAvatar(
+                          radius: 16,
+                          backgroundColor: primaryTeal,
+                          child: Icon(Icons.camera_alt, size: 16, color: Colors.white),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 8),
-                  Text(_email ?? '', style: TextStyle(color: theme.hintColor)),
-                  const SizedBox(height: 4),
-                  Pill(humanize(_role ?? ''), AppColors.primary),
+                  const SizedBox(height: 12),
+                  TextButton.icon(
+                    onPressed: () {
+                      // Yahan photo upload ka logic aayega (abhi ke liye snackbar)
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Photo upload functionality coming soon!')),
+                      );
+                    },
+                    icon: const Icon(Icons.upload, size: 16),
+                    label: const Text('Upload Photo'),
+                    style: TextButton.styleFrom(foregroundColor: primaryTeal),
+                  ),
                 ],
               ),
             ),
             const SizedBox(height: 30),
 
-            // Form Fields
-            TextField(
-              controller: _name,
-              decoration: const InputDecoration(labelText: 'Full Name'),
-            ),
-            const SizedBox(height: 15),
-            TextField(
-              controller: _phone,
-              decoration: const InputDecoration(labelText: 'Phone'),
-            ),
-            const SizedBox(height: 15),
-            TextField(
-              controller: _city,
-              decoration: const InputDecoration(labelText: 'City'),
-            ),
-            const SizedBox(height: 30),
+            // Form Fields Card
+            Card(
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: theme.dividerColor),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Personal Information', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface)),
+                    const SizedBox(height: 24),
 
-            // Save Button
-            Align(
-              alignment: Alignment.centerRight,
-              child: FilledButton(
-                onPressed: _saving ? null : _save,
-                child: _saving
-                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                    : const Text('Save'),
+                    TextField(
+                      controller: _name,
+                      enableInteractiveSelection: true, // Copy fix
+                      decoration: const InputDecoration(labelText: 'Full Name'),
+                    ),
+                    const SizedBox(height: 16),
+
+                    TextField(
+                      controller: _phone,
+                      enableInteractiveSelection: true, // Copy fix
+                      decoration: const InputDecoration(labelText: 'Phone Number'),
+                    ),
+                    const SizedBox(height: 16),
+
+                    TextField(
+                      controller: _city,
+                      enableInteractiveSelection: true, // Copy fix
+                      decoration: const InputDecoration(labelText: 'City'),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Email (Read-only for Agent)
+                    TextField(
+                      controller: TextEditingController(text: _email ?? ''),
+                      enabled: false,
+                      decoration: const InputDecoration(labelText: 'Email Address (Admin managed)'),
+                    ),
+                    const SizedBox(height: 24),
+
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(backgroundColor: primaryTeal),
+                        onPressed: _saving ? null : _save,
+                        child: _saving
+                            ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                            : const Text('Save Changes'),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
