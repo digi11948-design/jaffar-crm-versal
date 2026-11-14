@@ -197,6 +197,7 @@ class _AddLeadScreenState extends ConsumerState<AddLeadScreen> {
         'source': widget.canAssign ? 'manager_assigned' : _source,
         'owner_id': widget.canAssign ? _owner : uid,
         'created_by': uid,
+        'approval_status': widget.canAssign ? 'approved' : 'pending', // <--- YEH LINE ADD KAR DI HAI
       });
       if (mounted) Navigator.pop(context, true);
     } on PostgrestException catch (e) {
