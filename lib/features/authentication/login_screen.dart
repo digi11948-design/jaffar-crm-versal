@@ -3,14 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../config/app_theme.dart';
 import '../../providers/auth_providers.dart';
-
-// --- Cybernetic Ring Colors ---
-const _darkBg = Color(0xFF08090E);
-const _neonCyan = Color(0xFF00F0FF);
-const _cyberPurple = Color(0xFF7000FF);
-const _textLight = Color(0xFFE2E8F0);
-const _mutedText = Color(0xFF64748B);
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -36,9 +30,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
   @override
   void initState() {
     super.initState();
-    // 3D Torus Ring Rotation
     _torusController = AnimationController(vsync: this, duration: const Duration(seconds: 15))..repeat();
-    // Floating Orbs Animation
     _floatController = AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat(reverse: true);
   }
 
@@ -80,24 +72,32 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
     final size = MediaQuery.of(context).size;
     final isWide = size.width > 950;
 
+    // Theme colors
+    final bgColor = AppThemes.current.bgColor;
+    final textMain = AppThemes.current.textMain;
+    final primaryColor = AppThemes.current.tealHighlight;
+
     return Scaffold(
-      backgroundColor: _darkBg,
+      backgroundColor: bgColor,
       body: Stack(
         children: [
           // 1. Deep Background Gradients & Ambient Orbs
           Positioned.fill(
             child: Container(
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [Color(0xFF05060A), Color(0xFF0A0C14)],
+                  colors: [
+                    bgColor,
+                    bgColor.withValues(alpha: 0.8),
+                  ],
                 ),
               ),
             ),
           ),
 
-          // Purple Glow Orb (Top Left)
+          // Gold Glow Orb (Top Left)
           Positioned(
             top: -100, left: -100,
             child: AnimatedBuilder(
@@ -108,14 +108,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                   width: 500, height: 500,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    gradient: RadialGradient(colors: [_cyberPurple.withValues(alpha: 0.25), Colors.transparent], stops: const [0.0, 0.7]),
+                    gradient: RadialGradient(colors: [
+                      AppThemes.current.goldLight.withValues(alpha: 0.15),
+                      Colors.transparent
+                    ], stops: const [0.0, 0.7]),
                   ),
                 ),
               ),
             ),
           ),
 
-          // Gold/Cyan Glow Orb (Bottom Right)
+          // Primary Glow Orb (Bottom Right)
           Positioned(
             bottom: -100, right: -100,
             child: AnimatedBuilder(
@@ -126,7 +129,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                   width: 450, height: 450,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    gradient: RadialGradient(colors: [_neonCyan.withValues(alpha: 0.15), Colors.transparent], stops: const [0.0, 0.7]),
+                    gradient: RadialGradient(colors: [
+                      primaryColor.withValues(alpha: 0.15),
+                      Colors.transparent
+                    ], stops: const [0.0, 0.7]),
                   ),
                 ),
               ),
@@ -152,11 +158,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: _neonCyan.withValues(alpha: 0.1),
+                            color: primaryColor.withValues(alpha: 0.1),
                             width: 1.5,
                           ),
                           boxShadow: [
-                            BoxShadow(color: _neonCyan.withValues(alpha: 0.1), blurRadius: 20, spreadRadius: 5),
+                            BoxShadow(color: primaryColor.withValues(alpha: 0.1), blurRadius: 20, spreadRadius: 5),
                           ],
                         ),
                       ),
@@ -204,6 +210,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
 
   // --- Left Side (Hero & Stats) ---
   Widget _buildLeftSide() {
+    final textMain = AppThemes.current.textMain;
+    final textMuted = AppThemes.current.textMuted;
+    final primaryColor = AppThemes.current.tealHighlight;
+    final goldColor = AppThemes.current.goldLight;
+
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -213,46 +224,46 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
-            color: const Color(0xFF081524).withValues(alpha: 0.6),
-            border: Border.all(color: _neonCyan.withValues(alpha: 0.4)),
+            color: primaryColor.withValues(alpha: 0.1),
+            border: Border.all(color: primaryColor.withValues(alpha: 0.4)),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.shield_outlined, color: Color(0xFFFFB800), size: 16),
+              Icon(Icons.shield_outlined, color: goldColor, size: 16),
               const SizedBox(width: 8),
-              Text('JAFFAR CRM 4.0 :: ENTERPRISE NODE',
-                  style: TextStyle(color: _neonCyan.withValues(alpha: 0.8), fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 1.0)),
+              Text('JAFFAR CRM :: ENTERPRISE NODE',
+                  style: TextStyle(color: primaryColor, fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 1.0)),
             ],
           ),
         ),
         const SizedBox(height: 30),
 
         // Hero Text
-        const Text('Next-Gen', style: TextStyle(fontSize: 52, fontWeight: FontWeight.w900, color: Colors.white, height: 1.1, letterSpacing: -1.5)),
+        Text('Next-Gen', style: TextStyle(fontSize: 52, fontWeight: FontWeight.w900, color: textMain, height: 1.1, letterSpacing: -1.5)),
         ShaderMask(
-          shaderCallback: (bounds) => const LinearGradient(
-            colors: [Color(0xFFE0F7FA), _neonCyan, _cyberPurple],
+          shaderCallback: (bounds) => LinearGradient(
+            colors: [primaryColor, goldColor],
           ).createShader(bounds),
-          child: const Text('Automation', style: TextStyle(fontSize: 52, fontWeight: FontWeight.w900, color: Colors.white, height: 1.1, letterSpacing: -1.5)),
+          child: Text('Automation', style: TextStyle(fontSize: 52, fontWeight: FontWeight.w900, color: textMain, height: 1.1, letterSpacing: -1.5)),
         ),
-        const Text('Engine', style: TextStyle(fontSize: 52, fontWeight: FontWeight.w900, color: Colors.white, height: 1.1, letterSpacing: -1.5)),
+        Text('Engine', style: TextStyle(fontSize: 52, fontWeight: FontWeight.w900, color: textMain, height: 1.1, letterSpacing: -1.5)),
 
         const SizedBox(height: 20),
-        const Text(
-          'Power your global organization with AI-assisted lead management, instant pipeline intelligence, and encrypted 3D cloud synchronization.',
-          style: TextStyle(color: Color(0xFF94A3B8), fontSize: 16, height: 1.6),
+        Text(
+          'Power your global organization with AI-assisted lead management, instant pipeline intelligence, and encrypted cloud synchronization.',
+          style: TextStyle(color: textMuted, fontSize: 16, height: 1.6),
         ),
         const SizedBox(height: 40),
 
         // Stat Counters
         Row(
           children: [
-            _cyberStatBox('99.9%', 'UPTIME SLA', _neonCyan),
+            _cyberStatBox('99.9%', 'UPTIME SLA', primaryColor),
             const SizedBox(width: 16),
-            _cyberStatBox('10k+', 'ACTIVE TEAMS', const Color(0xFFFFB800)),
+            _cyberStatBox('10k+', 'ACTIVE TEAMS', goldColor),
             const SizedBox(width: 16),
-            _cyberStatBox('4.9★', 'USER SCORE', _cyberPurple),
+            _cyberStatBox('4.9★', 'USER SCORE', primaryColor),
           ],
         ),
         const SizedBox(height: 40),
@@ -262,9 +273,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
-            color: const Color(0xFF0A0B14).withValues(alpha: 0.85),
-            border: Border.all(color: _neonCyan.withValues(alpha: 0.3)),
-            boxShadow: [BoxShadow(color: _neonCyan.withValues(alpha: 0.05), blurRadius: 20)],
+            color: AppThemes.current.glassBg,
+            border: Border.all(color: AppThemes.current.borderColor),
+            boxShadow: [BoxShadow(color: primaryColor.withValues(alpha: 0.05), blurRadius: 20)],
           ),
           child: Row(
             children: [
@@ -272,17 +283,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                 width: 45, height: 45,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12),
-                  color: _neonCyan.withValues(alpha: 0.2),
+                  color: primaryColor.withValues(alpha: 0.2),
                 ),
-                child: const Icon(Icons.hub_outlined, color: _neonCyan, size: 24),
+                child: Icon(Icons.hub_outlined, color: primaryColor, size: 24),
               ),
               const SizedBox(width: 16),
-              const Column(
+              Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Quantum Pipeline Active', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold)),
-                  SizedBox(height: 4),
-                  Text('Synchronized with Jaffar Cloud', style: TextStyle(color: Color(0xFF64748B), fontSize: 12)),
+                  Text('Quantum Pipeline Active', style: TextStyle(color: textMain, fontSize: 14, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 4),
+                  Text('Synchronized with Jaffar Cloud', style: TextStyle(color: textMuted, fontSize: 12)),
                 ],
               ),
               const Spacer(),
@@ -290,10 +301,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(6),
-                  color: const Color(0xFF022C22).withValues(alpha: 0.8),
-                  border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.4)),
+                  color: AppThemes.current.successColor.withValues(alpha: 0.1),
+                  border: Border.all(color: AppThemes.current.successColor.withValues(alpha: 0.4)),
                 ),
-                child: const Text('ONLINE', style: TextStyle(color: Color(0xFF34D399), fontSize: 10, fontWeight: FontWeight.w700, fontFamily: 'monospace')),
+                child: Text('ONLINE', style: TextStyle(color: AppThemes.current.successColor, fontSize: 10, fontWeight: FontWeight.w700, fontFamily: 'monospace')),
               ),
             ],
           ),
@@ -303,22 +314,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
   }
 
   Widget _cyberStatBox(String value, String label, Color accentColor) {
+    final textMain = AppThemes.current.textMain;
+    final textMuted = AppThemes.current.textMuted;
+
     return Expanded(
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
-          color: const Color(0xFF0A0B14).withValues(alpha: 0.85),
-          border: Border.all(color: accentColor.withValues(alpha: 0.3)),
-          // Left border accent
+          color: AppThemes.current.glassBg,
+          border: Border.all(color: AppThemes.current.borderColor),
           boxShadow: [BoxShadow(color: accentColor.withValues(alpha: 0.05), blurRadius: 10)],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(value, style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900, fontFamily: 'monospace')),
+            Text(value, style: TextStyle(color: textMain, fontSize: 24, fontWeight: FontWeight.w900, fontFamily: 'monospace')),
             const SizedBox(height: 6),
-            Text(label, style: TextStyle(color: _mutedText, fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.0)),
+            Text(label, style: TextStyle(color: textMuted, fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.0)),
           ],
         ),
       ),
@@ -327,14 +340,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
 
   // --- Right Side (Cyber Login Card) ---
   Widget _buildCyberLoginCard() {
+    final textMain = AppThemes.current.textMain;
+    final textMuted = AppThemes.current.textMuted;
+    final primaryColor = AppThemes.current.tealHighlight;
+    final goldColor = AppThemes.current.goldLight;
+
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
-        color: const Color(0xFF0A0B14).withValues(alpha: 0.85),
-        border: Border.all(color: const Color(0xFFFFB800).withValues(alpha: 0.25)),
+        color: AppThemes.current.glassBg,
+        border: Border.all(color: AppThemes.current.borderColor),
         boxShadow: [
-          BoxShadow(color: const Color(0xFFFFB800).withValues(alpha: 0.15), blurRadius: 35),
-          BoxShadow(color: const Color(0xFF000000).withValues(alpha: 0.6), blurRadius: 25, offset: const Offset(0, 15)),
+          BoxShadow(color: primaryColor.withValues(alpha: 0.1), blurRadius: 35),
+          BoxShadow(color: Colors.black.withValues(alpha: 0.1), blurRadius: 25, offset: const Offset(0, 15)),
         ],
       ),
       child: Padding(
@@ -350,33 +368,33 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Column(
+                    Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Cyber Portal', style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: -0.5)),
-                        SizedBox(height: 4),
-                        Text('AUTHENTICATE CREDENTIALS', style: TextStyle(color: Color(0xFF00F0FF), fontSize: 10, fontWeight: FontWeight.w700, fontFamily: 'monospace', letterSpacing: 1.2)),
+                        Text('Cyber Portal', style: TextStyle(color: textMain, fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: -0.5)),
+                        const SizedBox(height: 4),
+                        Text('AUTHENTICATE CREDENTIALS', style: TextStyle(color: primaryColor, fontSize: 10, fontWeight: FontWeight.w700, fontFamily: 'monospace', letterSpacing: 1.2)),
                       ],
                     ),
                     Container(
                       width: 50, height: 50,
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(14),
-                        gradient: const LinearGradient(colors: [_neonCyan, _cyberPurple]),
+                        gradient: LinearGradient(colors: [primaryColor, goldColor]),
                       ),
                       padding: const EdgeInsets.all(2),
                       child: Container(
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(12),
-                          color: const Color(0xFF05060A),
+                          color: AppThemes.current.bgColor,
                         ),
-                        child: const Center(child: Text('J', style: TextStyle(color: Color(0xFFFFB800), fontSize: 24, fontWeight: FontWeight.w900))),
+                        child: Center(child: Text('J', style: TextStyle(color: goldColor, fontSize: 24, fontWeight: FontWeight.w900))),
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 30),
-                const Divider(color: Color(0x3300F0FF), height: 1),
+                Divider(color: AppThemes.current.borderColor, height: 1),
                 const SizedBox(height: 30),
 
                 // Email Input
@@ -411,7 +429,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                   onSubmitted: (_) => _submit(),
                   validator: (v) => (v == null || v.isEmpty) ? 'Enter your password' : null,
                   suffix: IconButton(
-                    icon: Icon(_hide ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: _mutedText, size: 20),
+                    icon: Icon(_hide ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: textMuted, size: 20),
                     onPressed: () => setState(() => _hide = !_hide),
                   ),
                 ),
@@ -422,22 +440,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: Colors.redAccent.withValues(alpha: 0.1),
+                      color: AppThemes.current.dangerColor.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.redAccent.withValues(alpha: 0.3)),
+                      border: Border.all(color: AppThemes.current.dangerColor.withValues(alpha: 0.3)),
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.error_outline, color: Colors.redAccent, size: 18),
+                        Icon(Icons.error_outline, color: AppThemes.current.dangerColor, size: 18),
                         const SizedBox(width: 8),
-                        Expanded(child: Text(_error!, style: const TextStyle(color: Colors.redAccent, fontSize: 13))),
+                        Expanded(child: Text(_error!, style: TextStyle(color: AppThemes.current.dangerColor, fontSize: 13))),
                       ],
                     ),
                   ),
                   const SizedBox(height: 20),
                 ],
 
-                // Submit Button (Cyber Neon)
+                // Submit Button (Professional Gradient)
                 SizedBox(
                   width: double.infinity,
                   height: 60,
@@ -449,25 +467,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                       elevation: 0,
                       backgroundColor: Colors.transparent,
                     ).copyWith(
-                      // Gradient inside button
                       backgroundColor: WidgetStateProperty.all(Colors.transparent),
                     ),
                     child: Ink(
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(colors: [_neonCyan, _cyberPurple]),
+                        gradient: LinearGradient(colors: [primaryColor, primaryColor.withValues(alpha: 0.8)]),
                         borderRadius: BorderRadius.circular(12),
-                        boxShadow: [BoxShadow(color: _neonCyan.withValues(alpha: 0.3), blurRadius: 15, offset: const Offset(0, 5))],
+                        boxShadow: [BoxShadow(color: primaryColor.withValues(alpha: 0.3), blurRadius: 15, offset: const Offset(0, 5))],
                       ),
                       child: Container(
                         alignment: Alignment.center,
                         child: _loading
-                            ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 3))
-                            : const Row(
+                            ? SizedBox(width: 24, height: 24, child: CircularProgressIndicator(color: textMain, strokeWidth: 3))
+                            : Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.bolt, color: Colors.white, size: 22),
-                            SizedBox(width: 8),
-                            Text('INITIALIZE SESSION', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+                            Icon(Icons.bolt, color: textMain, size: 22),
+                            const SizedBox(width: 8),
+                            Text('INITIALIZE SESSION', style: TextStyle(color: textMain, fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
                           ],
                         ),
                       ),
@@ -476,18 +493,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                 ),
 
                 const SizedBox(height: 30),
-                const Divider(color: Color(0x3300F0FF), height: 1),
+                Divider(color: AppThemes.current.borderColor, height: 1),
                 const SizedBox(height: 20),
 
                 // Footer text
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Need access credentials?', style: TextStyle(color: _mutedText, fontSize: 12)),
+                    Text('Need access credentials?', style: TextStyle(color: textMuted, fontSize: 12)),
                     TextButton(
                       onPressed: () => setState(() => _error = 'Contact administrator at admin@jaffar.com'),
                       style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 0), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                      child: const Text('Request Access', style: TextStyle(color: _neonCyan, fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'monospace')),
+                      child: Text('Request Access', style: TextStyle(color: primaryColor, fontSize: 12, fontWeight: FontWeight.bold, fontFamily: 'monospace')),
                     ),
                   ],
                 ),
@@ -500,7 +517,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
   }
 
   Widget _buildCyberFieldLabel(String text) {
-    return Text(text, style: const TextStyle(color: Color(0xFF00F0FF), fontSize: 11, fontWeight: FontWeight.w700, fontFamily: 'monospace', letterSpacing: 1.0));
+    return Text(text, style: TextStyle(color: AppThemes.current.tealHighlight, fontSize: 11, fontWeight: FontWeight.w700, fontFamily: 'monospace', letterSpacing: 1.0));
   }
 
   Widget _buildCyberField({
@@ -515,18 +532,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
     Widget? suffix,
     FocusNode? focusNode,
   }) {
+    final textMain = AppThemes.current.textMain;
+    final textMuted = AppThemes.current.textMuted;
+    final primaryColor = AppThemes.current.tealHighlight;
+
     return Container(
       height: 58,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
-        color: const Color(0xFF080A14).withValues(alpha: 0.9),
-        border: Border.all(color: _neonCyan.withValues(alpha: 0.2)),
-        boxShadow: [BoxShadow(color: _neonCyan.withValues(alpha: 0.05), blurRadius: 10)],
+        color: AppThemes.current.bgColor,
+        border: Border.all(color: AppThemes.current.borderColor),
+        boxShadow: [BoxShadow(color: primaryColor.withValues(alpha: 0.05), blurRadius: 10)],
       ),
       child: Row(
         children: [
           const SizedBox(width: 16),
-          Icon(icon, color: _neonCyan, size: 20),
+          Icon(icon, color: primaryColor, size: 20),
           const SizedBox(width: 12),
           Expanded(
             child: TextFormField(
@@ -537,10 +558,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
               textInputAction: action,
               onFieldSubmitted: onSubmitted,
               validator: validator,
-              style: const TextStyle(color: Colors.white, fontSize: 15, fontFamily: 'monospace'),
+              style: TextStyle(color: textMain, fontSize: 15, fontFamily: 'monospace'),
               decoration: InputDecoration(
                 hintText: hint,
-                hintStyle: TextStyle(color: _mutedText.withValues(alpha: 0.7), fontSize: 14, fontFamily: 'monospace'),
+                hintStyle: TextStyle(color: textMuted.withValues(alpha: 0.7), fontSize: 14, fontFamily: 'monospace'),
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,

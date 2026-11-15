@@ -1,11 +1,10 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart'; // Supabase Import
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'add_agent_screen.dart';
 
-// Theme import
-import '../../app_theme.dart';
+import '../../config/app_theme.dart';
+import '../../providers/lead_provider.dart'; // Import Lead Provider
 
 // --- DYNAMIC COLORS ---
 Color get _bgColor => AppThemes.current.bgColor;
@@ -23,37 +22,17 @@ class MyTeamPage extends ConsumerStatefulWidget {
   ConsumerState<MyTeamPage> createState() => _MyTeamPageState();
 }
 
-class _MyTeamPageState extends ConsumerState<MyTeamPage> with TickerProviderStateMixin {
-  late AnimationController _sphereController;
-  late AnimationController _ringController;
-  double _mouseX = 0;
-  double _mouseY = 0;
-
-  // Data fetch karne ke liye variables
+class _MyTeamPageState extends ConsumerState<MyTeamPage> {
   bool _isLoading = true;
   List<Map<String, dynamic>> _teamMembers = [];
-
-  // View Toggle State (Default: Card View)
   bool _isCardView = true;
 
   @override
   void initState() {
     super.initState();
-    _sphereController = AnimationController(vsync: this, duration: const Duration(seconds: 20))..repeat();
-    _ringController = AnimationController(vsync: this, duration: const Duration(seconds: 15))..repeat();
-
-    // Page load hote hi database se data fetch karein
     _fetchAgents();
   }
 
-  @override
-  void dispose() {
-    _sphereController.dispose();
-    _ringController.dispose();
-    super.dispose();
-  }
-
-  // --- SUPABASE SE DATA FETCH KARNE KA FUNCTION ---
   Future<void> _fetchAgents() async {
     setState(() => _isLoading = true);
     try {
@@ -71,7 +50,7 @@ class _MyTeamPageState extends ConsumerState<MyTeamPage> with TickerProviderStat
       setState(() => _isLoading = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error loading agents: $e'), backgroundColor: Colors.redAccent),
+          SnackBar(content: Text('Error loading agents: $e'), backgroundColor: AppThemes.current.dangerColorAccent),
         );
       }
     }
@@ -79,84 +58,66 @@ class _MyTeamPageState extends ConsumerState<MyTeamPage> with TickerProviderStat
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _bgColor,
-      body: MouseRegion(
-        onHover: (event) {
-          setState(() {
-            _mouseX = (event.position.dx - MediaQuery.of(context).size.width / 2) * 0.0005;
-            _mouseY = (event.position.dy - MediaQuery.of(context).size.height / 2) * 0.0005;
-          });
-        },
-        child: Stack(
+    // NAYA: Live Leads Data Watch
+    final leadsAsync = ref.watch(leadsStreamProvider);
+    int teamLeadsCount = 0;
+    double teamRevenue = 0.0;
+
+    leadsAsync.whenData((leads) {
+      teamLeadsCount = leads.where((l) => l['owner_id'] != null && l['owner_id'].toString().isNotEmpty).length;
+
+      // Revenue calculation based on won deals budget
+      for (var l in leads) {
+        if (l['status'] == 'won' && l['budget_pkr'] != null) {
+          teamRevenue += (l['budget_pkr'] as num).toDouble();
+        }
+      }
+    });
+
+    // Format Revenue (e.g., Rs. 1.2M or Rs. 50K)
+    String revString = teamRevenue > 1000000
+        ? 'Rs. ${(teamRevenue / 1000000).toStringAsFixed(2)}M'
+        : 'Rs. ${(teamRevenue / 1000).toStringAsFixed(1)}K';
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1400),
+        child: ListView(
+          padding: const EdgeInsets.all(24),
           children: [
-            // Background Animation
-            if (AppThemes.current.isDark)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: AnimatedBuilder(
-                    animation: Listenable.merge([_sphereController, _ringController]),
-                    builder: (context, child) {
-                      return CustomPaint(
-                        painter: _CyberBackgroundPainter(
-                          sphereValue: _sphereController.value,
-                          ringValue: _ringController.value,
-                          mouseX: _mouseX,
-                          mouseY: _mouseY,
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ),
+            _buildHeader(),
+            const SizedBox(height: 24),
+            _buildStatsGrid(teamLeadsCount, revString), // NAYA: Stats pass kiye
+            const SizedBox(height: 24),
 
-            // Main Content
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1400), // Max width barha diya taake 4 cards aaram se aayen
-                child: ListView(
-                  padding: const EdgeInsets.all(24),
+            if (_isLoading)
+              Center(child: Padding(padding: const EdgeInsets.all(50), child: CircularProgressIndicator(color: AppThemes.current.tealHighlight)))
+            else if (_teamMembers.isEmpty)
+              _buildEmptyState()
+            else ...[
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    _buildHeader(),
-                    const SizedBox(height: 24),
-                    _buildStatsGrid(),
-                    const SizedBox(height: 24),
-
-                    // Loading, Empty, ya Data show karein
-                    if (_isLoading)
-                      const Center(child: Padding(padding: EdgeInsets.all(50), child: CircularProgressIndicator(color: Colors.teal)))
-                    else if (_teamMembers.isEmpty)
-                      _buildEmptyState()
-                    else ...[
-                        // View Toggle (Grid / List)
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            Container(
-                              decoration: BoxDecoration(
-                                color: _glassBg,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: _borderColor),
-                              ),
-                              child: Row(
-                                children: [
-                                  _toggleButton(Icons.grid_view, true),
-                                  Container(width: 1, height: 24, color: _borderColor),
-                                  _toggleButton(Icons.view_list, false),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-
-                        // Data Rendering based on toggle
-                        if (_isCardView) _buildTeamGrid() else _buildTeamList(),
-                      ]
+                    Container(
+                      decoration: BoxDecoration(
+                        color: _glassBg,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: _borderColor),
+                      ),
+                      child: Row(
+                        children: [
+                          _toggleButton(Icons.grid_view, true),
+                          Container(width: 1, height: 24, color: _borderColor),
+                          _toggleButton(Icons.view_list, false),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
-              ),
-            ),
+                const SizedBox(height: 16),
+
+                if (_isCardView) _buildTeamGrid() else _buildTeamList(),
+              ]
           ],
         ),
       ),
@@ -203,14 +164,14 @@ class _MyTeamPageState extends ConsumerState<MyTeamPage> with TickerProviderStat
     );
   }
 
-  Widget _buildStatsGrid() {
+  Widget _buildStatsGrid(int teamLeads, String revenue) {
     return Wrap(
       spacing: 16,
       runSpacing: 16,
       children: [
         _buildStatCard('Total Agents', '${_teamMembers.length}', 'Active sales team', _tealHighlight),
-        _buildStatCard('Total Team Leads', '0', 'Assigned across agents', Colors.blueAccent),
-        _buildStatCard('Team Revenue', 'Rs. 0', 'This quarter', _goldLight),
+        _buildStatCard('Total Team Leads', '$teamLeads', 'Assigned across agents', AppThemes.current.tealHighlight),
+        _buildStatCard('Team Revenue', revenue, 'Won deals total', _goldLight),
       ],
     );
   }
@@ -250,7 +211,6 @@ class _MyTeamPageState extends ConsumerState<MyTeamPage> with TickerProviderStat
     );
   }
 
-  // --- TOGGLE BUTTONS ---
   Widget _toggleButton(IconData icon, bool isCardType) {
     final isActive = _isCardView == isCardType;
     return InkWell(
@@ -266,10 +226,8 @@ class _MyTeamPageState extends ConsumerState<MyTeamPage> with TickerProviderStat
     );
   }
 
-  // --- TEAM GRID VIEW (4 Columns) ---
   Widget _buildTeamGrid() {
     return LayoutBuilder(builder: (context, constraints) {
-      // Ab 4 cards per row show honge agar screen bari ho
       int crossAxisCount = constraints.maxWidth > 1200 ? 4 : (constraints.maxWidth > 900 ? 3 : (constraints.maxWidth > 600 ? 2 : 1));
 
       return GridView.builder(
@@ -279,7 +237,7 @@ class _MyTeamPageState extends ConsumerState<MyTeamPage> with TickerProviderStat
           crossAxisCount: crossAxisCount,
           crossAxisSpacing: 16,
           mainAxisSpacing: 16,
-          childAspectRatio: 1.15, // Height thori barhai hai taake 4 cards fit ho saken
+          childAspectRatio: 1.15,
         ),
         itemCount: _teamMembers.length,
         itemBuilder: (context, index) {
@@ -295,7 +253,7 @@ class _MyTeamPageState extends ConsumerState<MyTeamPage> with TickerProviderStat
     final String role = member['designation'] ?? 'Sales Agent';
     final bool isOnline = member['status'] == 'active';
     final String initial = name.isNotEmpty ? name.substring(0, 1).toUpperCase() : 'A';
-    final Color avatarColor = Colors.blueAccent;
+    final Color avatarColor = AppThemes.current.tealHighlight;
 
     return InkWell(
       onTap: () => _showAgentDetails(member),
@@ -309,7 +267,7 @@ class _MyTeamPageState extends ConsumerState<MyTeamPage> with TickerProviderStat
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 CircleAvatar(
-                  radius: 20, // Thora chota kiya taake 4 cards me fit ho
+                  radius: 20,
                   backgroundColor: avatarColor.withValues(alpha: 0.2),
                   child: Text(initial, style: TextStyle(color: avatarColor, fontSize: 18, fontWeight: FontWeight.bold)),
                 ),
@@ -334,7 +292,6 @@ class _MyTeamPageState extends ConsumerState<MyTeamPage> with TickerProviderStat
     );
   }
 
-  // --- TEAM LIST VIEW (Naya Add kiya gaya) ---
   Widget _buildTeamList() {
     return Column(
       children: _teamMembers.map((member) {
@@ -342,7 +299,7 @@ class _MyTeamPageState extends ConsumerState<MyTeamPage> with TickerProviderStat
         final String role = member['designation'] ?? 'Sales Agent';
         final bool isOnline = member['status'] == 'active';
         final String initial = name.isNotEmpty ? name.substring(0, 1).toUpperCase() : 'A';
-        final Color avatarColor = Colors.blueAccent;
+        final Color avatarColor = AppThemes.current.tealHighlight;
 
         return Padding(
           padding: const EdgeInsets.only(bottom: 12),
@@ -380,7 +337,7 @@ class _MyTeamPageState extends ConsumerState<MyTeamPage> with TickerProviderStat
                   _statusPill(isOnline),
                   const SizedBox(width: 16),
                   IconButton(
-                    icon: const Icon(Icons.edit, size: 20, color: Colors.blueAccent),
+                    icon: Icon(Icons.edit, size: 20, color: AppThemes.current.tealHighlight),
                     onPressed: () => _showEditAgentDialog(member),
                     tooltip: 'Edit Agent',
                   ),
@@ -397,11 +354,11 @@ class _MyTeamPageState extends ConsumerState<MyTeamPage> with TickerProviderStat
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: isOnline ? Colors.green.withValues(alpha: 0.1) : Colors.grey.withValues(alpha: 0.1),
+        color: isOnline ? AppThemes.current.successColor.withValues(alpha: 0.1) : _textMuted.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: isOnline ? Colors.green.withValues(alpha: 0.3) : Colors.grey.withValues(alpha: 0.3)),
+        border: Border.all(color: isOnline ? AppThemes.current.successColor.withValues(alpha: 0.3) : _textMuted.withValues(alpha: 0.3)),
       ),
-      child: Text(isOnline ? 'Online' : 'Offline', style: TextStyle(fontSize: 10, color: isOnline ? Colors.green : Colors.grey, fontWeight: FontWeight.bold)),
+      child: Text(isOnline ? 'Online' : 'Offline', style: TextStyle(fontSize: 10, color: isOnline ? AppThemes.current.successColor : _textMuted, fontWeight: FontWeight.bold)),
     );
   }
 
@@ -415,7 +372,6 @@ class _MyTeamPageState extends ConsumerState<MyTeamPage> with TickerProviderStat
     );
   }
 
-  // --- AGENT DETAILS MODAL ---
   void _showAgentDetails(Map<String, dynamic> member) {
     final String name = member['full_name'] ?? 'Unknown Agent';
     final String role = member['designation'] ?? 'Sales Agent';
@@ -428,90 +384,86 @@ class _MyTeamPageState extends ConsumerState<MyTeamPage> with TickerProviderStat
       context: context,
       builder: (ctx) => Dialog(
         backgroundColor: Colors.transparent,
-        child: _GlassCard(
-          padding: const EdgeInsets.all(24),
-          leftBorderColor: _tealHighlight,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 28,
-                        backgroundColor: Colors.blueAccent.withValues(alpha: 0.2),
-                        child: Text(name.isNotEmpty ? name[0] : 'A', style: const TextStyle(color: Colors.blueAccent, fontSize: 24, fontWeight: FontWeight.bold)),
-                      ),
-                      const SizedBox(width: 16),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(name, style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: _textMain)),
-                          Text(role, style: TextStyle(fontSize: 13, color: _textMuted)),
-                        ],
-                      ),
-                    ],
-                  ),
-                  IconButton(onPressed: () => Navigator.pop(ctx), icon: Icon(Icons.close, color: _textMuted)),
-                ],
-              ),
-              Divider(color: _borderColor, height: 32),
-
-              _detailRow(Icons.email_outlined, 'Email', email),
-              const SizedBox(height: 12),
-              _detailRow(Icons.phone_outlined, 'Phone', 'Not provided'),
-              const SizedBox(height: 12),
-              _detailRow(Icons.calendar_today_outlined, 'Joined', joinedDate),
-
-              Divider(color: _borderColor, height: 32),
-
-              Text('Performance Overview', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: _textMain)),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(child: _bigStatBox('Total Leads', '0', _tealHighlight)),
-                  const SizedBox(width: 12),
-                  Expanded(child: _bigStatBox('Revenue', 'Rs. 0', _goldLight)),
-                ],
-              ),
-
-              const SizedBox(height: 24),
-
-              // Action Buttons
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      _showEditAgentDialog(member);
-                    },
-                    icon: const Icon(Icons.edit, size: 16, color: Colors.blueAccent),
-                    label: const Text('Edit Profile', style: TextStyle(color: Colors.blueAccent)),
-                    style: OutlinedButton.styleFrom(side: const BorderSide(color: Colors.blueAccent)),
-                  ),
-                  const SizedBox(width: 12),
-                  ElevatedButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    style: ElevatedButton.styleFrom(backgroundColor: _tealHighlight, foregroundColor: _bgColor),
-                    child: const Text('Message Agent'),
-                  ),
-                ],
-              ),
-            ],
+        insetPadding: const EdgeInsets.all(16),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 500),
+          child: _GlassCard(
+            padding: const EdgeInsets.all(24),
+            leftBorderColor: _tealHighlight,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 28,
+                          backgroundColor: AppThemes.current.tealHighlight.withValues(alpha: 0.2),
+                          child: Text(name.isNotEmpty ? name[0] : 'A', style: TextStyle(color: AppThemes.current.tealHighlight, fontSize: 24, fontWeight: FontWeight.bold)),
+                        ),
+                        const SizedBox(width: 16),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(name, style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: _textMain)),
+                            Text(role, style: TextStyle(fontSize: 13, color: _textMuted)),
+                          ],
+                        ),
+                      ],
+                    ),
+                    IconButton(onPressed: () => Navigator.pop(ctx), icon: Icon(Icons.close, color: _textMuted)),
+                  ],
+                ),
+                Divider(color: _borderColor, height: 32),
+                _detailRow(Icons.email_outlined, 'Email', email),
+                const SizedBox(height: 12),
+                _detailRow(Icons.phone_outlined, 'Phone', 'Not provided'),
+                const SizedBox(height: 12),
+                _detailRow(Icons.calendar_today_outlined, 'Joined', joinedDate),
+                Divider(color: _borderColor, height: 32),
+                Text('Performance Overview', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: _textMain)),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(child: _bigStatBox('Total Leads', '0', _tealHighlight)),
+                    const SizedBox(width: 12),
+                    Expanded(child: _bigStatBox('Revenue', 'Rs. 0', _goldLight)),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        _showEditAgentDialog(member);
+                      },
+                      icon: Icon(Icons.edit, size: 16, color: AppThemes.current.tealHighlight),
+                      label: Text('Edit Profile', style: TextStyle(color: AppThemes.current.tealHighlight)),
+                      style: OutlinedButton.styleFrom(side: BorderSide(color: AppThemes.current.tealHighlight)),
+                    ),
+                    const SizedBox(width: 12),
+                    ElevatedButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      style: ElevatedButton.styleFrom(backgroundColor: _tealHighlight, foregroundColor: _bgColor),
+                      child: const Text('Message Agent'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  // --- EDIT AGENT FORM ---
   void _showEditAgentDialog(Map<String, dynamic> member) {
     final String currentName = member['full_name'] ?? 'Unknown Agent';
-
     final _nameController = TextEditingController(text: member['full_name']);
     final _roleController = TextEditingController(text: member['designation']);
     final _emailController = TextEditingController(text: member['email']);
@@ -523,88 +475,80 @@ class _MyTeamPageState extends ConsumerState<MyTeamPage> with TickerProviderStat
           builder: (context, setDialogState) {
             return Dialog(
               backgroundColor: Colors.transparent,
-              child: _GlassCard(
-                padding: const EdgeInsets.all(24),
-                leftBorderColor: Colors.blueAccent,
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Edit Agent Details', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: _textMain)),
-                      const SizedBox(height: 4),
-                      Text('Update database records for $currentName', style: TextStyle(fontSize: 12, color: _textMuted)),
-                      const SizedBox(height: 24),
-
-                      _buildTextField('Full Name', _nameController),
-                      const SizedBox(height: 16),
-                      _buildTextField('Role / Designation', _roleController),
-                      const SizedBox(height: 16),
-                      _buildTextField('Email Address', _emailController),
-
-                      const SizedBox(height: 24),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          TextButton(
-                            onPressed: _isSaving ? null : () => Navigator.pop(ctx),
-                            child: Text('Cancel', style: TextStyle(color: _textMuted)),
-                          ),
-                          const SizedBox(width: 12),
-                          ElevatedButton(
-                            onPressed: _isSaving ? null : () async {
-                              setDialogState(() => _isSaving = true);
-
-                              final newName = _nameController.text.trim();
-                              final newRole = _roleController.text.trim();
-                              final newEmail = _emailController.text.trim();
-
-                              try {
-                                // 1. Supabase Update Query
-                                final res = await Supabase.instance.client.from('profiles').update({
-                                  'full_name': newName,
-                                  'designation': newRole,
-                                  'email': newEmail,
-                                }).eq('id', member['id']).select();
-
-                                // 2. If res is empty, RLS policy blocked it!
-                                if (res.isEmpty) {
-                                  throw Exception("Update failed! Check RLS policies in Supabase or verify the ID.");
-                                }
-
-                                // 3. LOCAL UI UPDATE
-                                setState(() {
-                                  final index = _teamMembers.indexWhere((m) => m['id'] == member['id']);
-                                  if (index != -1) {
-                                    _teamMembers[index]['full_name'] = newName;
-                                    _teamMembers[index]['designation'] = newRole;
-                                    _teamMembers[index]['email'] = newEmail;
+              insetPadding: const EdgeInsets.all(16),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 500),
+                child: _GlassCard(
+                  padding: const EdgeInsets.all(24),
+                  leftBorderColor: AppThemes.current.tealHighlight,
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Edit Agent Details', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: _textMain)),
+                        const SizedBox(height: 4),
+                        Text('Update database records for $currentName', style: TextStyle(fontSize: 12, color: _textMuted)),
+                        const SizedBox(height: 24),
+                        _buildTextField('Full Name', _nameController),
+                        const SizedBox(height: 16),
+                        _buildTextField('Role / Designation', _roleController),
+                        const SizedBox(height: 16),
+                        _buildTextField('Email Address', _emailController),
+                        const SizedBox(height: 24),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            TextButton(
+                              onPressed: _isSaving ? null : () => Navigator.pop(ctx),
+                              child: Text('Cancel', style: TextStyle(color: _textMuted)),
+                            ),
+                            const SizedBox(width: 12),
+                            ElevatedButton(
+                              onPressed: _isSaving ? null : () async {
+                                setDialogState(() => _isSaving = true);
+                                final newName = _nameController.text.trim();
+                                final newRole = _roleController.text.trim();
+                                final newEmail = _emailController.text.trim();
+                                try {
+                                  final res = await Supabase.instance.client.from('profiles').update({
+                                    'full_name': newName,
+                                    'designation': newRole,
+                                    'email': newEmail,
+                                  }).eq('id', member['id']).select();
+                                  if (res.isEmpty) throw Exception("Update failed! Check RLS policies.");
+                                  setState(() {
+                                    final index = _teamMembers.indexWhere((m) => m['id'] == member['id']);
+                                    if (index != -1) {
+                                      _teamMembers[index]['full_name'] = newName;
+                                      _teamMembers[index]['designation'] = newRole;
+                                      _teamMembers[index]['email'] = newEmail;
+                                    }
+                                  });
+                                  if (mounted) {
+                                    Navigator.pop(ctx);
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(content: const Text('Agent details updated successfully!'), backgroundColor: AppThemes.current.successColor),
+                                    );
                                   }
-                                });
-
-                                if (mounted) {
-                                  Navigator.pop(ctx); // Close dialog
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('Agent details updated successfully!'), backgroundColor: Colors.green),
-                                  );
+                                } catch (e) {
+                                  setDialogState(() => _isSaving = false);
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(content: Text('Error: $e'), backgroundColor: AppThemes.current.dangerColorAccent),
+                                    );
+                                  }
                                 }
-                              } catch (e) {
-                                setDialogState(() => _isSaving = false);
-                                if (mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text('Error: $e'), backgroundColor: Colors.redAccent),
-                                  );
-                                }
-                              }
-                            },
-                            style: ElevatedButton.styleFrom(backgroundColor: _tealHighlight, foregroundColor: _bgColor),
-                            child: _isSaving
-                                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black))
-                                : const Text('Save Changes'),
-                          ),
-                        ],
-                      ),
-                    ],
+                              },
+                              style: ElevatedButton.styleFrom(backgroundColor: _tealHighlight, foregroundColor: _bgColor),
+                              child: _isSaving
+                                  ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: _bgColor))
+                                  : const Text('Save Changes'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -625,7 +569,7 @@ class _MyTeamPageState extends ConsumerState<MyTeamPage> with TickerProviderStat
           style: TextStyle(color: _textMain, fontSize: 14),
           decoration: InputDecoration(
             filled: true,
-            fillColor: _bgColor,
+            fillColor: _bgColor.withValues(alpha: 0.5),
             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: _borderColor)),
             enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: _borderColor)),
@@ -666,7 +610,6 @@ class _MyTeamPageState extends ConsumerState<MyTeamPage> with TickerProviderStat
   }
 }
 
-// --- Custom Glass Card Widget ---
 class _GlassCard extends StatelessWidget {
   final Widget child;
   final EdgeInsets padding;
@@ -687,68 +630,16 @@ class _GlassCard extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (leftBorderColor != null)
-                Container(width: 4, color: leftBorderColor),
-              Expanded(
-                child: Padding(
-                  padding: padding,
-                  child: child,
-                ),
-              ),
-            ],
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border(
+              left: leftBorderColor != null ? BorderSide(color: leftBorderColor!, width: 4) : BorderSide.none,
+            ),
           ),
+          padding: padding,
+          child: child,
         ),
       ),
     );
   }
-}
-
-// --- 3D Background Painter ---
-class _CyberBackgroundPainter extends CustomPainter {
-  final double sphereValue;
-  final double ringValue;
-  final double mouseX;
-  final double mouseY;
-
-  _CyberBackgroundPainter({required this.sphereValue, required this.ringValue, required this.mouseX, required this.mouseY});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width * 0.7, size.height * 0.3);
-
-    final spherePaint = Paint()
-      ..color = const Color(0xFF14B8A6).withValues(alpha: 0.1)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-
-    canvas.save();
-    canvas.translate(center.dx, center.dy);
-    canvas.rotate(sphereValue * math.pi * 2 + mouseX);
-
-    for (int i = 0; i < 5; i++) {
-      canvas.drawOval(Rect.fromCenter(center: Offset.zero, width: 300, height: 100 + i * 40), spherePaint);
-    }
-    canvas.restore();
-
-    final ringPaint = Paint()
-      ..color = const Color(0xFFF2C14E).withValues(alpha: 0.6)
-      ..style = PaintingStyle.fill;
-
-    final particleCount = 60;
-    for (int i = 0; i < particleCount; i++) {
-      final angle = (i / particleCount) * math.pi * 2 + (ringValue * math.pi * 2);
-      final radius = 180 + math.sin(angle * 3) * 20;
-      final x = center.dx + math.cos(angle) * radius;
-      final y = center.dy + math.sin(angle) * radius * 0.4;
-
-      canvas.drawCircle(Offset(x, y), 2, ringPaint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _CyberBackgroundPainter old) => true;
 }

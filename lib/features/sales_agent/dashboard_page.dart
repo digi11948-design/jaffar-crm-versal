@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../app_theme.dart'; // Theme import
+import '../../config/app_theme.dart'; // Theme import
 import '../../core/helpers/format.dart';
 import '../../core/helpers/nav_bus.dart';
 import '../../core/widgets/dash_charts.dart';
@@ -26,14 +26,14 @@ class DashboardPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(agentDashboardV2Provider);
     return async.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => Center(child: CircularProgressIndicator(color: AppThemes.current.tealHighlight)),
       error: (e, _) {
         final missing = e.toString().contains('agent_dashboard_v2');
         return Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.error_outline, size: 52, color: Colors.redAccent),
+              Icon(Icons.error_outline, size: 52, color: AppThemes.current.dangerColorAccent), // const hata diya
               const SizedBox(height: 12),
               const Text('Could not load the dashboard',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
@@ -95,7 +95,7 @@ class _Body extends ConsumerWidget {
       _StatDef('Open Follow-ups', toNum(s['open_followups']),
           'Pending / upcoming', '◷', gold, 'Follow-ups'),
       _StatDef('Quotations', toNum(s['quotations']), 'Created quotations', '▤',
-          const Color(0xFF8B7CF6), 'Quotations'),
+          teal, 'Quotations'), // Hardcoded purple replaced with teal
       _StatDef('Won Deals', toNum(s['won_deals']), 'Successfully closed', '◇',
           teal, 'Deals'),
       _StatDef('Sales Achieved', toNum(s['sales_achieved']), 'Won deal value',
@@ -104,7 +104,7 @@ class _Body extends ConsumerWidget {
       _StatDef('Pending Deals', toNum(s['pending_deals']), 'In progress', '☆',
           gold, 'My Leads'),
       _StatDef('Overdue Follow-ups', toNum(s['overdue_followups']),
-          'Needs attention', '!', Colors.redAccent, 'Follow-ups',
+          'Needs attention', '!', AppThemes.current.dangerColorAccent, 'Follow-ups',
           filter: 'overdue'),
     ];
 
@@ -194,7 +194,7 @@ class _Body extends ConsumerWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: dark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.05),
+          color: dark ? AppThemes.current.textMain.withValues(alpha: 0.1) : AppThemes.current.textMain.withValues(alpha: 0.05),
           borderRadius: BorderRadius.circular(9),
         ),
         child: Text(text, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppThemes.current.tealHighlight)),
@@ -261,7 +261,7 @@ class _Body extends ConsumerWidget {
               value: v,
               minHeight: 8,
               color: teal,
-              backgroundColor: dark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.05),
+              backgroundColor: dark ? AppThemes.current.textMain.withValues(alpha: 0.1) : AppThemes.current.textMain.withValues(alpha: 0.05),
             ),
           ),
         ),
@@ -324,7 +324,7 @@ class _Body extends ConsumerWidget {
                     width: 44,
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     decoration: BoxDecoration(
-                      color: dark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.05),
+                      color: dark ? AppThemes.current.textMain.withValues(alpha: 0.05) : AppThemes.current.textMain.withValues(alpha: 0.05),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Column(children: [
@@ -499,14 +499,12 @@ class _Hero extends StatelessWidget {
     final desg = p['designation']?.toString() ?? 'Sales Executive';
     final w = MediaQuery.of(context).size.width;
 
-    // Theme colors fetch karein
     final isDark = AppThemes.current.isDark;
     final teal = AppThemes.current.tealHighlight;
     final bg = AppThemes.current.bgColor;
 
-    // Light mode mein text dark hoga, Dark mode mein white
-    final heroTextColor = isDark ? Colors.white : bg;
-    final heroSubColor = isDark ? Colors.white70 : bg.withValues(alpha: 0.7);
+    final heroTextColor = isDark ? AppThemes.current.textMain : bg;
+    final heroSubColor = isDark ? AppThemes.current.textMain70 : bg.withValues(alpha: 0.7);
 
     final right = Row(mainAxisSize: MainAxisSize.min, children: [
       _heroStat('Rs. ${fmtNum(target)}', 'Monthly target', heroTextColor, heroSubColor),
@@ -544,7 +542,7 @@ class _Hero extends StatelessWidget {
                 image: (avatar != null && avatar.isNotEmpty) ? DecorationImage(image: NetworkImage(avatar), fit: BoxFit.cover) : null,
               ),
               child: (avatar != null && avatar.isNotEmpty) ? null : Text(_initials,
-                  style: TextStyle(color: isDark ? bg : Colors.white, fontWeight: FontWeight.w800, fontSize: 17)),
+                  style: TextStyle(color: isDark ? bg : AppThemes.current.textMain, fontWeight: FontWeight.w800, fontSize: 17)),
             ),
             const SizedBox(width: 14),
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

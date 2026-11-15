@@ -25,7 +25,6 @@ class Profile {
 
   bool get isActive => status == 'active';
 
-  /// Throws if the role is missing or unknown (no silent fallback).
   factory Profile.fromMap(Map<String, dynamic> m) {
     final role = UserRole.tryParse(m['role'] as String?);
     if (role == null) {

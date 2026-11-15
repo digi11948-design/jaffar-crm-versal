@@ -3,8 +3,8 @@ import 'package:csv/csv.dart';
 // Web par file download karne ke liye universal_html use hota hai
 import 'package:universal_html/html.dart' as html;
 
-// Theme import (Path check kar lein)
-import '../../app_theme.dart';
+// Theme import
+import '../../config/app_theme.dart';
 
 // --- DYNAMIC COLORS ---
 Color get _bgColor => AppThemes.current.bgColor;
@@ -121,21 +121,19 @@ class _ReportsPageState extends State<ReportsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _bgColor,
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1200),
-          child: ListView(
-            padding: const EdgeInsets.all(24),
-            children: [
-              _buildHeader(),
-              const SizedBox(height: 24),
-              _buildKpiGrid(),
-              const SizedBox(height: 24),
-              _buildChartsSection(),
-            ],
-          ),
+    // Scaffold hata diya hai taake background theme ke sath match kare
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1200),
+        child: ListView(
+          padding: const EdgeInsets.all(24),
+          children: [
+            _buildHeader(),
+            const SizedBox(height: 24),
+            _buildKpiGrid(),
+            const SizedBox(height: 24),
+            _buildChartsSection(),
+          ],
         ),
       ),
     );
@@ -225,8 +223,9 @@ class _ReportsPageState extends State<ReportsPage> {
         children: [
           SizedBox(width: cardWidth, child: _buildKpiCard('Total Revenue', _currentData['revenue'], 'vs last period', _goldLight)),
           SizedBox(width: cardWidth, child: _buildKpiCard('Total Leads', _currentData['leads'], 'vs last period', _tealHighlight)),
-          SizedBox(width: cardWidth, child: _buildKpiCard('Conversion Rate', _currentData['conversion'], 'vs last period', Colors.redAccent)),
-          SizedBox(width: cardWidth, child: _buildKpiCard('Deals Won', _currentData['deals'], 'vs Target', Colors.blueAccent)),
+          SizedBox(width: cardWidth, child: _buildKpiCard('Conversion Rate', _currentData['conversion'], 'vs last period', AppThemes.current.dangerColorAccent)),
+          // Hardcoded Colors.blueAccent ko hata kar successColor laga diya hai
+          SizedBox(width: cardWidth, child: _buildKpiCard('Deals Won', _currentData['deals'], 'vs Target', AppThemes.current.successColor)),
         ],
       );
     });
@@ -293,10 +292,11 @@ class _ReportsPageState extends State<ReportsPage> {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
-                  _buildBar('P1', _currentData['chart'][0], Colors.blueAccent),
-                  _buildBar('P2', _currentData['chart'][1], Colors.blueAccent),
-                  _buildBar('P3', _currentData['chart'][2], Colors.blueAccent),
-                  _buildBar('P4', _currentData['chart'][3], Colors.blueAccent),
+                  // Hardcoded blue colors hata kar theme colors lagaye hain
+                  _buildBar('P1', _currentData['chart'][0], _tealHighlight.withValues(alpha: 0.5)),
+                  _buildBar('P2', _currentData['chart'][1], _tealHighlight.withValues(alpha: 0.7)),
+                  _buildBar('P3', _currentData['chart'][2], _tealHighlight.withValues(alpha: 0.8)),
+                  _buildBar('P4', _currentData['chart'][3], _tealHighlight),
                   _buildBar('P5', _currentData['chart'][4], _tealHighlight),
                   _buildBar('P6', _currentData['chart'][5], _goldLight),
                 ],

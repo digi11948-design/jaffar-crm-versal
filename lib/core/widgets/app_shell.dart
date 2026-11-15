@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-
-import '../../app_theme.dart';
 import '../../features/leads/lead_detail_screen.dart';
 import '../../models/profile.dart';
 import '../../models/user_role.dart';
@@ -10,7 +8,8 @@ import '../../providers/auth_providers.dart';
 import '../../providers/theme_provider.dart';
 import '../helpers/format.dart';
 import '../helpers/nav_bus.dart';
-import '../../features/forms/quick_add_menu.dart';
+import '../../config/app_theme.dart';
+import 'quick_add_menu.dart';
 
 class NavItem {
   const NavItem(this.label, this.icon, {this.group, this.glyph, this.badge});
@@ -166,13 +165,15 @@ class _AppShellState extends ConsumerState<AppShell> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppThemes.current.glassBg,
-        title: Text('Search result for "$q"', style: TextStyle(color: AppThemes.current.textMain)),
+        title: Text('Search result for "$q"',
+            style: TextStyle(color: AppThemes.current.textMain)),
         content: SizedBox(
           width: 460,
           child: err != null
               ? Text(err, style: TextStyle(color: AppThemes.current.textMain))
               : rows.isEmpty
-              ? Text('No lead matches your search.', style: TextStyle(color: AppThemes.current.textMain))
+              ? Text('No lead matches your search.',
+              style: TextStyle(color: AppThemes.current.textMain))
               : ListView(
             shrinkWrap: true,
             children: [
@@ -180,12 +181,17 @@ class _AppShellState extends ConsumerState<AppShell> {
                 ListTile(
                   dense: true,
                   title: Text(l['business_name']?.toString() ?? '',
-                      style: TextStyle(fontWeight: FontWeight.w700, color: AppThemes.current.textMain)),
+                      style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: AppThemes.current.textMain)),
                   subtitle: Text(
                       '${l['lead_code'] ?? ''}  •  ${l['phone'] ?? ''}',
-                      style: TextStyle(color: AppThemes.current.textMuted)),
+                      style: TextStyle(
+                          color: AppThemes.current.textMuted)),
                   trailing: Text(humanize(l['status'].toString()),
-                      style: TextStyle(fontSize: 12, color: AppThemes.current.tealHighlight)),
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: AppThemes.current.tealHighlight)),
                   onTap: () {
                     Navigator.pop(ctx);
                     Navigator.push<void>(
@@ -205,7 +211,8 @@ class _AppShellState extends ConsumerState<AppShell> {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: Text('Close', style: TextStyle(color: AppThemes.current.tealHighlight))),
+              child: Text('Close',
+                  style: TextStyle(color: AppThemes.current.tealHighlight))),
         ],
       ),
     );
@@ -221,7 +228,8 @@ class _AppShellState extends ConsumerState<AppShell> {
     return parts.take(2).map((e) => e[0]).join().toUpperCase();
   }
 
-  Widget _iconButton(BuildContext context, IconData icon, String tip, VoidCallback onTap) {
+  Widget _iconButton(
+      BuildContext context, IconData icon, String tip, VoidCallback onTap) {
     final theme = Theme.of(context);
     final textColor = AppThemes.current.textMain;
     final borderColor = AppThemes.current.borderColor;
@@ -262,7 +270,8 @@ class _AppShellState extends ConsumerState<AppShell> {
       child: Row(
         children: [
           if (!wide) ...[
-            _iconButton(context, Icons.menu, 'Menu', () => _scaffoldKey.currentState?.openDrawer()),
+            _iconButton(context, Icons.menu, 'Menu',
+                    () => _scaffoldKey.currentState?.openDrawer()),
             const SizedBox(width: 10),
           ],
           Flexible(
@@ -278,10 +287,13 @@ class _AppShellState extends ConsumerState<AppShell> {
                 style: TextStyle(color: AppThemes.current.textMain),
                 decoration: InputDecoration(
                   isDense: true,
-                  hintText: wide ? 'Search leads by name, phone or Lead ID…' : 'Search leads…',
+                  hintText: wide
+                      ? 'Search leads by name, phone or Lead ID…'
+                      : 'Search leads…',
                   hintStyle: TextStyle(color: textMuted),
                   prefixIcon: Icon(Icons.search, size: 22, color: textMuted),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(13),
                     borderSide: BorderSide(color: AppThemes.current.borderColor),
@@ -303,11 +315,19 @@ class _AppShellState extends ConsumerState<AppShell> {
             _iconButton(context, Icons.refresh, 'Refresh', widget.onRefresh!),
             const SizedBox(width: 7),
           ],
-          _iconButton(context, Icons.notifications_none, 'Notifications',
-                  () => _openTab(['Notifications'], 'The Notifications page comes in the next update.')),
+          _iconButton(
+              context,
+              Icons.notifications_none,
+              'Notifications',
+                  () => _openTab(['Notifications'],
+                  'The Notifications page comes in the next update.')),
           const SizedBox(width: 7),
-          _iconButton(context, Icons.settings_outlined, 'Profile settings',
-                  () => _openTab(['My Profile', 'Profile'], 'The Profile page comes in the next update.')),
+          _iconButton(
+              context,
+              Icons.settings_outlined,
+              'Profile settings',
+                  () => _openTab(['My Profile', 'Profile'],
+                  'The Profile page comes in the next update.')),
           const SizedBox(width: 14),
           Container(
             width: 38,
@@ -334,7 +354,9 @@ class _AppShellState extends ConsumerState<AppShell> {
               children: [
                 Text(widget.profile.fullName,
                     style: TextStyle(
-                        fontSize: 12, fontWeight: FontWeight.w700, color: AppThemes.current.textMain)),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppThemes.current.textMain)),
                 Text(widget.profile.role.label,
                     style: TextStyle(color: textMuted, fontSize: 10)),
               ],
@@ -392,7 +414,6 @@ class _AppShellState extends ConsumerState<AppShell> {
 
 // ------------------------------------------------------------------ sidebar
 
-// ConsumerWidget banaya taake theme change kar sake
 class _Sidebar extends ConsumerWidget {
   const _Sidebar({
     required this.items,
@@ -414,7 +435,8 @@ class _Sidebar extends ConsumerWidget {
       if (!order.contains(g)) order.add(g);
     }
 
-    final bgColor = AppThemes.current.isDark ? const Color(0xFF07131E) : Colors.white;
+    final bgColor =
+    AppThemes.current.isDark ? const Color(0xFF07131E) : Colors.white;
     final teal = AppThemes.current.tealHighlight;
     final textMuted = AppThemes.current.textMuted;
     final textMain = AppThemes.current.textMain;
@@ -506,8 +528,6 @@ class _Sidebar extends ConsumerWidget {
                 ],
               ),
             ),
-
-            // --- NAYA SELECT THEME DROPDOWN ---
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               decoration: BoxDecoration(
@@ -521,7 +541,10 @@ class _Sidebar extends ConsumerWidget {
                   isExpanded: true,
                   dropdownColor: AppThemes.current.glassBg,
                   icon: Icon(Icons.arrow_drop_down, color: teal),
-                  style: TextStyle(color: textMain, fontSize: 13, fontFamilyFallback: _symbolFonts),
+                  style: TextStyle(
+                      color: textMain,
+                      fontSize: 13,
+                      fontFamilyFallback: _symbolFonts),
                   items: AppThemes.allThemes.map((theme) {
                     return DropdownMenuItem<String>(
                       value: theme.name,
@@ -536,13 +559,14 @@ class _Sidebar extends ConsumerWidget {
                   }).toList(),
                   onChanged: (newThemeName) {
                     if (newThemeName != null) {
-                      ref.read(themeModeProvider.notifier).setTheme(newThemeName);
+                      ref
+                          .read(themeModeProvider.notifier)
+                          .setTheme(newThemeName);
                     }
                   },
                 ),
               ),
             ),
-
             const SizedBox(height: 8),
             _SideButton(text: '⎋   Sign out', onTap: onSignOut),
             Padding(
@@ -585,7 +609,8 @@ class _SideButton extends StatelessWidget {
 }
 
 class _NavButton extends StatefulWidget {
-  const _NavButton({required this.item, required this.active, required this.onTap});
+  const _NavButton(
+      {required this.item, required this.active, required this.onTap});
   final NavItem item;
   final bool active;
   final VoidCallback onTap;
@@ -617,21 +642,25 @@ class _NavButtonState extends State<_NavButton> {
         behavior: HitTestBehavior.opaque,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
-          transform: Matrix4.translationValues(_hover && !active ? 2 : 0, 0, 0),
+          transform:
+          Matrix4.translationValues(_hover && !active ? 2 : 0, 0, 0),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(11),
             child: Container(
               decoration: BoxDecoration(
                 gradient: active
-                    ? LinearGradient(
-                    colors: [teal.withValues(alpha: 0.2), teal.withValues(alpha: 0.05)])
+                    ? LinearGradient(colors: [
+                  teal.withValues(alpha: 0.2),
+                  teal.withValues(alpha: 0.05)
+                ])
                     : null,
                 color: (!active && _hover) ? AppThemes.current.glassBg : null,
               ),
               child: Stack(
                 children: [
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 11),
                     child: Row(
                       children: [
                         SizedBox(
@@ -658,7 +687,8 @@ class _NavButtonState extends State<_NavButton> {
                         ),
                         if (it.badge != null)
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 7, vertical: 1),
                             decoration: BoxDecoration(
                               color: teal.withValues(alpha: 0.2),
                               borderRadius: BorderRadius.circular(20),

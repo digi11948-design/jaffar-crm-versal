@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'config/supabase_config.dart';
-import 'app_theme.dart'; // Theme import (Path apne project ke mutabiq check kar lein)
+import 'config/app_theme.dart';
 import 'features/authentication/auth_gate.dart';
 import 'providers/theme_provider.dart';
 
@@ -34,7 +34,6 @@ class JaffarCrmApp extends ConsumerWidget {
     return MaterialApp(
       title: 'Jaffar Sales CRM',
       debugShowCheckedModeBanner: false,
-      // ThemeData ko AppThemes ke colors se banayein
       theme: ThemeData(
         brightness: theme.isDark ? Brightness.dark : Brightness.light,
         scaffoldBackgroundColor: theme.bgColor,
@@ -42,8 +41,7 @@ class JaffarCrmApp extends ConsumerWidget {
         colorScheme: ColorScheme.fromSeed(
           seedColor: theme.tealHighlight,
           brightness: theme.isDark ? Brightness.dark : Brightness.light,
-          background: theme.bgColor,
-          surface: theme.glassBg,
+          surface: theme.glassBg, // background ki jagah surface (Flutter update ke mutabiq)
         ),
         cardColor: theme.glassBg,
         dividerColor: theme.borderColor,

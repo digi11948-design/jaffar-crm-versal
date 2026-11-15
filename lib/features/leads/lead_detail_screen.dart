@@ -2,22 +2,34 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../core/constants/app_colors.dart';
+import '../../config/app_theme.dart'; // Dynamic Themes
 import '../../core/helpers/format.dart';
-import '../../core/widgets/kpi_card.dart';
+import '../../core/widgets/kpi_card.dart'; // StatusPill aur SectionTitle yahan se aa rahe hain
 import '../../providers/lead_providers.dart';
 import 'lead_flow.dart';
-import 'leads_page.dart';
+import 'leads_page.dart'; // Yahan se bhi custom widgets aa sakte hain
 
 class LeadDetailScreen extends ConsumerWidget {
-  const LeadDetailScreen(
-      {super.key, required this.leadId, required this.canAssign});
+  const LeadDetailScreen({
+    super.key,
+    required this.leadId,
+    required this.canAssign
+  });
+
   final String leadId;
 
   /// true for Manager and Admin.
   final bool canAssign;
 
   SupabaseClient get _db => Supabase.instance.client;
+
+  // --- DYNAMIC COLORS ---
+  Color get _bgColor => AppThemes.current.bgColor;
+  Color get _glassBg => AppThemes.current.glassBg;
+  Color get _tealHighlight => AppThemes.current.tealHighlight;
+  Color get _textMain => AppThemes.current.textMain;
+  Color get _textMuted => AppThemes.current.textMuted;
+  Color get _borderColor => AppThemes.current.borderColor;
 
   Future<void> _assign(BuildContext context, WidgetRef ref) async {
     final agents = await ref.read(agentsProvider.future);
@@ -28,7 +40,8 @@ class LeadDetailScreen extends ConsumerWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => AlertDialog(
-          title: const Text('Assign lead'),
+          backgroundColor: _bgColor,
+          title: Text('Assign lead', style: TextStyle(color: _textMain)),
           content: SizedBox(
             width: 400,
             child: Column(
@@ -36,20 +49,30 @@ class LeadDetailScreen extends ConsumerWidget {
               children: [
                 DropdownButtonFormField<String>(
                   initialValue: chosen,
-                  decoration: const InputDecoration(labelText: 'Sales Agent'),
+                  dropdownColor: _glassBg,
+                  style: TextStyle(color: _textMain),
+                  decoration: InputDecoration(
+                    labelText: 'Sales Agent',
+                    labelStyle: TextStyle(color: _textMuted),
+                    enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: _borderColor)),
+                  ),
                   items: [
                     for (final a in agents)
                       DropdownMenuItem(
                           value: a['id'] as String,
-                          child: Text(a['full_name'].toString())),
+                          child: Text(a['full_name'].toString(), style: TextStyle(color: _textMain))),
                   ],
                   onChanged: (v) => setS(() => chosen = v),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: reason,
-                  decoration:
-                  const InputDecoration(labelText: 'Reason (optional)'),
+                  style: TextStyle(color: _textMain),
+                  decoration: InputDecoration(
+                    labelText: 'Reason (optional)',
+                    labelStyle: TextStyle(color: _textMuted),
+                    enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: _borderColor)),
+                  ),
                 ),
               ],
             ),
@@ -57,11 +80,11 @@ class LeadDetailScreen extends ConsumerWidget {
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Cancel')),
+                child: Text('Cancel', style: TextStyle(color: _textMuted))),
             FilledButton(
-                style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 44), backgroundColor: _tealHighlight),
                 onPressed: chosen == null ? null : () => Navigator.pop(ctx, true),
-                child: const Text('Assign')),
+                child: Text('Assign', style: TextStyle(color: _bgColor))),
           ],
         ),
       ),
@@ -82,30 +105,33 @@ class LeadDetailScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _requestTransfer(
-      BuildContext context, WidgetRef ref, String? owner) async {
+  Future<void> _requestTransfer(BuildContext context, WidgetRef ref, String? owner) async {
     final reason = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Request transfer'),
+        backgroundColor: _bgColor,
+        title: Text('Request transfer', style: TextStyle(color: _textMain)),
         content: SizedBox(
           width: 400,
           child: TextField(
             controller: reason,
             maxLines: 3,
-            decoration: const InputDecoration(
-                labelText: 'Why should this lead move? *'),
+            style: TextStyle(color: _textMain),
+            decoration: InputDecoration(
+                labelText: 'Why should this lead move? *',
+                labelStyle: TextStyle(color: _textMuted),
+                enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: _borderColor))),
           ),
         ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+              child: Text('Cancel', style: TextStyle(color: _textMuted))),
           FilledButton(
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 44), backgroundColor: _tealHighlight),
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Send request')),
+              child: Text('Send request', style: TextStyle(color: _bgColor))),
         ],
       ),
     );
@@ -137,58 +163,136 @@ class LeadDetailScreen extends ConsumerWidget {
     }
   }
 
+  // --- NAYA: Edit Lead Function (Manager ke liye) ---
+  Future<void> _editLead(BuildContext context, WidgetRef ref, Map<String, dynamic> lead) async {
+    final nameController = TextEditingController(text: lead['business_name']);
+    final phoneController = TextEditingController(text: lead['phone']);
+    final cityController = TextEditingController(text: lead['city']);
+    final addressController = TextEditingController(text: lead['location']);
+    final notesController = TextEditingController(text: lead['notes']);
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: _glassBg,
+        title: Text('Edit Lead Details', style: TextStyle(color: _textMain)),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _buildTextField(nameController, 'Business Name', _textMain, _textMuted, _borderColor),
+              const SizedBox(height: 12),
+              _buildTextField(phoneController, 'Phone', _textMain, _textMuted, _borderColor),
+              const SizedBox(height: 12),
+              _buildTextField(cityController, 'City', _textMain, _textMuted, _borderColor),
+              const SizedBox(height: 12),
+              _buildTextField(addressController, 'Address', _textMain, _textMuted, _borderColor),
+              const SizedBox(height: 12),
+              _buildTextField(notesController, 'Notes', _textMain, _textMuted, _borderColor, maxLines: 3),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text('Cancel', style: TextStyle(color: _textMuted)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: _tealHighlight),
+            onPressed: () async {
+              try {
+                await _db.from('leads').update({
+                  'business_name': nameController.text.trim(),
+                  'phone': phoneController.text.trim(),
+                  'city': cityController.text.trim(),
+                  'location': addressController.text.trim(),
+                  'notes': notesController.text.trim(),
+                }).eq('id', leadId);
+
+                if (ctx.mounted) Navigator.pop(ctx, true);
+              } catch (e) {
+                if (ctx.mounted) flowMsg(ctx, 'Error updating: $e', bad: true);
+              }
+            },
+            child: Text('Save Changes', style: TextStyle(color: _bgColor)),
+          ),
+        ],
+      ),
+    );
+
+    if (ok == true) {
+      refreshLeadData(ref);
+      if (context.mounted) flowMsg(context, 'Lead details updated successfully!');
+    }
+  }
+
+  Widget _buildTextField(TextEditingController controller, String label, Color textColor, Color hintColor, Color borderColor, {int maxLines = 1}) {
+    return TextField(
+      controller: controller,
+      maxLines: maxLines,
+      style: TextStyle(color: textColor),
+      decoration: InputDecoration(
+        labelText: label,
+        labelStyle: TextStyle(color: hintColor),
+        enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: borderColor)),
+        focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: _tealHighlight)),
+      ),
+    );
+  }
+
   Widget _banner(BuildContext context,
       {required Color color,
         required IconData icon,
         required String title,
         String? body,
         List<Widget> actions = const []}) {
-    return Card(
-      color: color.withValues(alpha: 0.10),
-      shape: RoundedRectangleBorder(
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: color.withValues(alpha: 0.5)),
+        border: Border.all(color: color.withValues(alpha: 0.5)),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Icon(icon, color: color),
-            const SizedBox(width: 10),
-            Expanded(
-                child: Text(title,
-                    style: const TextStyle(fontWeight: FontWeight.w800))),
-          ]),
-          if (body != null && body.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(body),
-          ],
-          if (actions.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Wrap(spacing: 10, runSpacing: 8, children: actions),
-          ],
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(icon, color: color),
+          const SizedBox(width: 10),
+          Expanded(
+              child: Text(title,
+                  style: TextStyle(color: _textMain, fontWeight: FontWeight.w800))),
         ]),
-      ),
+        if (body != null && body.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(body, style: TextStyle(color: _textMuted)),
+        ],
+        if (actions.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Wrap(spacing: 10, runSpacing: 8, children: actions),
+        ],
+      ]),
     );
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(leadDetailProvider(leadId));
-    final theme = Theme.of(context);
 
     return Scaffold(
+      backgroundColor: _bgColor,
       appBar: AppBar(
-        title: const Text('Lead'),
+        backgroundColor: _glassBg,
+        iconTheme: IconThemeData(color: _textMain),
+        title: Text('Lead Details', style: TextStyle(color: _textMain, fontWeight: FontWeight.bold)),
         actions: [
           IconButton(
-              icon: const Icon(Icons.refresh),
+              icon: Icon(Icons.refresh, color: _textMain),
               onPressed: () => refreshLeadData(ref)),
         ],
       ),
       body: async.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text(e.toString())),
+        loading: () => Center(child: CircularProgressIndicator(color: _tealHighlight)),
+        error: (e, _) => Center(child: Text(e.toString(), style: TextStyle(color: _textMain))),
         data: (d) {
           final l = asMap(d['lead']);
           final owner = asMap(l['owner'])['full_name'];
@@ -196,8 +300,7 @@ class LeadDetailScreen extends ConsumerWidget {
           final closed = status == 'won' || status == 'lost';
           final approval = l['approval_status']?.toString() ?? 'approved';
           final updates = asList(d['updates']).map(asMap).toList();
-          final pendingList =
-          updates.where((u) => u['status'] == 'pending').toList();
+          final pendingList = updates.where((u) => u['status'] == 'pending').toList();
           final pu = pendingList.isEmpty ? null : pendingList.first;
           final sh = asList(d['status_history']);
           final oh = asList(d['owner_history']);
@@ -214,12 +317,11 @@ class LeadDetailScreen extends ConsumerWidget {
               children: [
                 SizedBox(
                     width: 130,
-                    child: Text(label,
-                        style: TextStyle(color: theme.hintColor))),
+                    child: Text(label, style: TextStyle(color: _textMuted))),
                 Expanded(
-                    child: Text((v == null || v.toString().isEmpty)
-                        ? '-'
-                        : v.toString())),
+                    child: Text(
+                        (v == null || v.toString().isEmpty) ? '-' : v.toString(),
+                        style: TextStyle(color: _textMain))),
               ],
             ),
           );
@@ -230,31 +332,55 @@ class LeadDetailScreen extends ConsumerWidget {
               child: ListView(
                 padding: const EdgeInsets.all(20),
                 children: [
-                  Text(l['business_name']?.toString() ?? '',
-                      style: theme.textTheme.headlineSmall
-                          ?.copyWith(fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(l['lead_code']?.toString() ?? '',
-                          style: TextStyle(color: theme.hintColor)),
-                      StatusPill(status),
-                      ...leadBadges({
-                        ...l,
-                        'has_pending_update': pu != null,
-                      }),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(l['business_name']?.toString() ?? '',
+                                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: _textMain)),
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 10,
+                              runSpacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(l['lead_code']?.toString() ?? '', style: TextStyle(color: _textMuted)),
+                                StatusPill(status),
+                                ...leadBadges({
+                                  ...l,
+                                  'has_pending_update': pu != null,
+                                }),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      // NAYA: Edit Button (Sirf Manager dekh sake)
+                      if (canAssign)
+                        IconButton(
+                          onPressed: () => _editLead(context, ref, l),
+                          icon: Icon(Icons.edit, color: _tealHighlight),
+                          tooltip: 'Edit Lead Details',
+                          style: IconButton.styleFrom(
+                            backgroundColor: _tealHighlight.withValues(alpha: 0.1),
+                            padding: const EdgeInsets.all(12),
+                          ),
+                        ),
                     ],
                   ),
 
+                  const SizedBox(height: 16),
+
                   // ---- lead approval banner
                   if (approval == 'pending') ...[
-                    const SizedBox(height: 16),
                     _banner(
                       context,
-                      color: AppColors.orange,
+                      color: AppThemes.current.goldLight,
                       icon: Icons.hourglass_top,
                       title: canAssign
                           ? 'New lead waiting for your approval'
@@ -265,26 +391,22 @@ class LeadDetailScreen extends ConsumerWidget {
                       actions: canAssign
                           ? [
                         OutlinedButton(
-                          onPressed: () => decideLead(
-                              context, ref, leadId, false),
-                          child: const Text('Reject'),
+                          onPressed: () => decideLead(context, ref, leadId, false),
+                          child: Text('Reject', style: TextStyle(color: _textMain)),
                         ),
                         FilledButton(
-                          style: FilledButton.styleFrom(
-                              minimumSize: const Size(0, 44)),
-                          onPressed: () =>
-                              decideLead(context, ref, leadId, true),
-                          child: const Text('Approve lead'),
+                          style: FilledButton.styleFrom(minimumSize: const Size(0, 44), backgroundColor: _tealHighlight),
+                          onPressed: () => decideLead(context, ref, leadId, true),
+                          child: Text('Approve lead', style: TextStyle(color: _bgColor)),
                         ),
                       ]
                           : const [],
                     ),
                   ],
                   if (approval == 'rejected') ...[
-                    const SizedBox(height: 16),
                     _banner(
                       context,
-                      color: AppColors.danger,
+                      color: AppThemes.current.dangerColorAccent,
                       icon: Icons.cancel_outlined,
                       title: 'This lead was rejected',
                       body: l['approval_note']?.toString(),
@@ -293,62 +415,61 @@ class LeadDetailScreen extends ConsumerWidget {
 
                   // ---- stage + update
                   const SectionTitle('Stage'),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            StageTimeline(
-                              status: status,
-                              pendingStatus:
-                              pu?['proposed_status']?.toString(),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: _glassBg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: _borderColor),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        StageTimeline(
+                          status: status,
+                          pendingStatus: pu?['proposed_status']?.toString(),
+                        ),
+                        const SizedBox(height: 14),
+                        Text('Current stage: ${humanize(status)}',
+                            style: TextStyle(fontWeight: FontWeight.w700, color: _textMain)),
+                        if (pu != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                                '${humanize(pu['proposed_status'].toString())} (Unapproved)',
+                                style: TextStyle(color: AppThemes.current.goldLight, fontWeight: FontWeight.w700)),
+                          ),
+                        const SizedBox(height: 12),
+                        if (closed)
+                          Text(
+                              'This lead is ${humanize(status)}. Closed leads are changed from the deal screen.',
+                              style: TextStyle(color: _textMuted))
+                        else if (canUpdate) ...[
+                          FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                                minimumSize: const Size(0, 44),
+                                backgroundColor: _tealHighlight),
+                            onPressed: () => showUpdateDialog(
+                              context,
+                              ref,
+                              leadId: leadId,
+                              currentStatus: status,
+                              isManager: canAssign,
                             ),
-                            const SizedBox(height: 14),
-                            Text('Current stage: ${humanize(status)}',
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w700)),
-                            if (pu != null)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 4),
-                                child: Text(
-                                    '${humanize(pu['proposed_status'].toString())} (Unapproved)',
-                                    style: const TextStyle(
-                                        color: AppColors.orange,
-                                        fontWeight: FontWeight.w700)),
-                              ),
-                            const SizedBox(height: 12),
-                            if (closed)
-                              Text(
-                                  'This lead is ${humanize(status)}. Closed leads are changed from the deal screen.',
-                                  style: TextStyle(color: theme.hintColor))
-                            else if (canUpdate) ...[
-                              FilledButton.icon(
-                                style: FilledButton.styleFrom(
-                                    minimumSize: const Size(0, 44)),
-                                onPressed: () => showUpdateDialog(
-                                  context,
-                                  ref,
-                                  leadId: leadId,
-                                  currentStatus: status,
-                                  isManager: canAssign,
-                                ),
-                                icon: const Icon(Icons.edit_note),
-                                label: const Text('Update'),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                  'Won and Lost are set with a closing amount on the deal screen (coming soon).',
-                                  style: theme.textTheme.bodySmall
-                                      ?.copyWith(color: theme.hintColor)),
-                            ] else if (approval != 'approved')
-                              Text('Updates open after the lead is approved.',
-                                  style: TextStyle(color: theme.hintColor))
-                            else if (pu != null)
-                                Text(
-                                    'The last update is waiting for the Manager. You can send the next one after it is decided.',
-                                    style: TextStyle(color: theme.hintColor)),
-                          ]),
+                            icon: Icon(Icons.edit_note, color: _bgColor),
+                            label: Text('Update Stage', style: TextStyle(color: _bgColor)),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                              'Won and Lost are set with a closing amount on the deal screen (coming soon).',
+                              style: TextStyle(fontSize: 12, color: _textMuted)),
+                        ] else if (approval != 'approved')
+                          Text('Updates open after the lead is approved.', style: TextStyle(color: _textMuted))
+                        else if (pu != null)
+                            Text(
+                                'The last update is waiting for the Manager. You can send the next one after it is decided.',
+                                style: TextStyle(color: _textMuted)),
+                      ],
                     ),
                   ),
 
@@ -357,104 +478,111 @@ class LeadDetailScreen extends ConsumerWidget {
                     const SectionTitle('Update waiting for approval'),
                     _banner(
                       context,
-                      color: AppColors.orange,
+                      color: AppThemes.current.goldLight,
                       icon: Icons.pending_actions_outlined,
-                      title:
-                      '${humanize(pu['proposed_status'].toString())} - by ${asMap(pu['by'])['full_name'] ?? 'Agent'}',
+                      title: '${humanize(pu['proposed_status'].toString())} - by ${asMap(pu['by'])['full_name'] ?? 'Agent'}',
                       actions: const [],
                     ),
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              UpdateLines(pu),
-                              const SizedBox(height: 8),
-                              Text(fmtDateTime(pu['created_at']),
-                                  style: TextStyle(color: theme.hintColor)),
-                              if (canAssign) ...[
-                                const SizedBox(height: 12),
-                                Wrap(spacing: 10, runSpacing: 8, children: [
-                                  OutlinedButton(
-                                    onPressed: () => decideUpdate(context,
-                                        ref, pu['id'].toString(), false),
-                                    child: const Text('Reject'),
-                                  ),
-                                  FilledButton(
-                                    style: FilledButton.styleFrom(
-                                        minimumSize: const Size(0, 44)),
-                                    onPressed: () => decideUpdate(context,
-                                        ref, pu['id'].toString(), true),
-                                    child: const Text('Approve update'),
-                                  ),
-                                ]),
-                              ],
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: _glassBg,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: _borderColor),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          UpdateLines(pu),
+                          const SizedBox(height: 8),
+                          Text(fmtDateTime(pu['created_at']), style: TextStyle(color: _textMuted)),
+                          if (canAssign) ...[
+                            const SizedBox(height: 12),
+                            Wrap(spacing: 10, runSpacing: 8, children: [
+                              OutlinedButton(
+                                onPressed: () => decideUpdate(context, ref, pu['id'].toString(), false),
+                                child: Text('Reject', style: TextStyle(color: _textMain)),
+                              ),
+                              FilledButton(
+                                style: FilledButton.styleFrom(minimumSize: const Size(0, 44), backgroundColor: _tealHighlight),
+                                onPressed: () => decideUpdate(context, ref, pu['id'].toString(), true),
+                                child: Text('Approve update', style: TextStyle(color: _bgColor)),
+                              ),
                             ]),
+                          ],
+                        ],
                       ),
                     ),
                   ],
 
                   // ---- owner
                   const SectionTitle('Owner'),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.assignment_ind_outlined),
-                          const SizedBox(width: 10),
-                          Expanded(
-                              child: Text(owner?.toString() ?? 'Unassigned',
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w700))),
-                          if (canAssign && !closed)
-                            FilledButton(
-                              style: FilledButton.styleFrom(
-                                  minimumSize: const Size(0, 44)),
-                              onPressed: () => _assign(context, ref),
-                              child: Text(owner == null ? 'Assign' : 'Reassign'),
-                            )
-                          else if (!canAssign && !closed)
-                            OutlinedButton(
-                              onPressed: () => _requestTransfer(
-                                  context, ref, l['owner_id'] as String?),
-                              child: const Text('Request transfer'),
-                            ),
-                        ],
-                      ),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: _glassBg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: _borderColor),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.assignment_ind_outlined, color: _textMuted),
+                        const SizedBox(width: 10),
+                        Expanded(
+                            child: Text(owner?.toString() ?? 'Unassigned',
+                                style: TextStyle(fontWeight: FontWeight.w700, color: _textMain))),
+                        if (canAssign && !closed)
+                          FilledButton(
+                            style: FilledButton.styleFrom(minimumSize: const Size(0, 44), backgroundColor: _tealHighlight),
+                            onPressed: () => _assign(context, ref),
+                            child: Text(owner == null ? 'Assign' : 'Reassign', style: TextStyle(color: _bgColor)),
+                          )
+                        else if (!canAssign && !closed)
+                          OutlinedButton(
+                            onPressed: () => _requestTransfer(context, ref, l['owner_id'] as String?),
+                            child: Text('Request transfer', style: TextStyle(color: _textMain)),
+                          ),
+                      ],
                     ),
                   ),
 
                   // ---- details
                   const SectionTitle('Details'),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(children: [
-                        row('Contact person', l['contact_person']),
-                        row('Phone', l['phone']),
-                        row('WhatsApp', l['whatsapp']),
-                        row('Email', l['email']),
-                        row('City', l['city']),
-                        row('Address', l['location']),
-                        row('Category', l['category']),
-                        row('Website', l['website']),
-                        row('Source', humanize(l['source'].toString())),
-                        row('Temperature', l['temperature']),
-                        row('Priority', l['priority']),
-                        row('Notes', l['notes']),
-                        row('Created', fmtDateTime(l['created_at'])),
-                      ]),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: _glassBg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: _borderColor),
                     ),
+                    child: Column(children: [
+                      row('Contact person', l['contact_person']),
+                      row('Phone', l['phone']),
+                      row('WhatsApp', l['whatsapp']),
+                      row('Email', l['email']),
+                      row('City', l['city']),
+                      row('Address', l['location']),
+                      row('Category', l['category']),
+                      row('Website', l['website']),
+                      row('Source', humanize(l['source'].toString())),
+                      row('Temperature', l['temperature']),
+                      row('Priority', l['priority']),
+                      row('Notes', l['notes']),
+                      row('Created', fmtDateTime(l['created_at'])),
+                    ]),
                   ),
 
                   // ---- updates timeline
                   const SectionTitle('Updates'),
-                  Card(
+                  Container(
+                    decoration: BoxDecoration(
+                      color: _glassBg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: _borderColor),
+                    ),
                     child: Column(children: [
                       if (updates.isEmpty)
-                        const ListTile(title: Text('No updates yet')),
+                        ListTile(title: Text('No updates yet', style: TextStyle(color: _textMuted))),
                       for (final u in updates)
                         Padding(
                           padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
@@ -463,29 +591,22 @@ class LeadDetailScreen extends ConsumerWidget {
                             children: [
                               Row(children: [
                                 Expanded(
-                                  child: Text(
-                                      humanize(u['proposed_status'].toString()),
-                                      style: const TextStyle(
-                                          fontWeight: FontWeight.w700)),
+                                  child: Text(humanize(u['proposed_status'].toString()),
+                                      style: TextStyle(fontWeight: FontWeight.w700, color: _textMain)),
                                 ),
-                                FlowBadge(
-                                    humanize(u['status'].toString()),
-                                    updateStatusColor(u['status'].toString())),
+                                FlowBadge(humanize(u['status'].toString()), updateStatusColor(u['status'].toString())),
                               ]),
                               const SizedBox(height: 6),
                               UpdateLines(u),
                               const SizedBox(height: 6),
                               Text(
                                   'By ${asMap(u['by'])['full_name'] ?? '-'}  •  ${fmtDateTime(u['created_at'])}',
-                                  style: theme.textTheme.bodySmall
-                                      ?.copyWith(color: theme.hintColor)),
-                              if (u['status'] != 'pending' &&
-                                  u['decided_at'] != null)
+                                  style: TextStyle(fontSize: 12, color: _textMuted)),
+                              if (u['status'] != 'pending' && u['decided_at'] != null)
                                 Text(
                                     '${humanize(u['status'].toString())} by ${asMap(u['decider'])['full_name'] ?? '-'}  •  ${fmtDateTime(u['decided_at'])}'
                                         '${(u['decision_note']?.toString().isNotEmpty ?? false) ? '\n${u['decision_note']}' : ''}',
-                                    style: theme.textTheme.bodySmall
-                                        ?.copyWith(color: theme.hintColor)),
+                                    style: TextStyle(fontSize: 12, color: _textMuted)),
                             ],
                           ),
                         ),
@@ -493,35 +614,45 @@ class LeadDetailScreen extends ConsumerWidget {
                   ),
 
                   const SectionTitle('Status history'),
-                  Card(
+                  Container(
+                    decoration: BoxDecoration(
+                      color: _glassBg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: _borderColor),
+                    ),
                     child: Column(children: [
                       if (sh.isEmpty)
-                        const ListTile(title: Text('No history yet')),
+                        ListTile(title: Text('No history yet', style: TextStyle(color: _textMuted))),
                       for (final h in sh)
                         ListTile(
                           dense: true,
                           title: Text(
-                              '${h['old_status'] == null ? 'Created as' : '${humanize(h['old_status'].toString())} →'} ${humanize(h['new_status'].toString())}'),
-                          trailing: Text(fmtDateTime(h['created_at']),
-                              style: TextStyle(color: theme.hintColor)),
+                              '${h['old_status'] == null ? 'Created as' : '${humanize(h['old_status'].toString())} →'} ${humanize(h['new_status'].toString())}',
+                              style: TextStyle(color: _textMain)),
+                          trailing: Text(fmtDateTime(h['created_at']), style: TextStyle(color: _textMuted)),
                         ),
                     ]),
                   ),
                   const SectionTitle('Ownership history'),
-                  Card(
+                  Container(
+                    decoration: BoxDecoration(
+                      color: _glassBg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: _borderColor),
+                    ),
                     child: Column(children: [
                       if (oh.isEmpty)
-                        const ListTile(title: Text('No history yet')),
+                        ListTile(title: Text('No history yet', style: TextStyle(color: _textMuted))),
                       for (final h in oh)
                         ListTile(
                           dense: true,
                           title: Text(
-                              '${asMap(h['from'])['full_name'] ?? 'Nobody'} → ${asMap(h['to'])['full_name'] ?? 'Nobody'}'),
+                              '${asMap(h['from'])['full_name'] ?? 'Nobody'} → ${asMap(h['to'])['full_name'] ?? 'Nobody'}',
+                              style: TextStyle(color: _textMain)),
                           subtitle: h['reason'] == null
                               ? null
-                              : Text(h['reason'].toString()),
-                          trailing: Text(fmtDateTime(h['created_at']),
-                              style: TextStyle(color: theme.hintColor)),
+                              : Text(h['reason'].toString(), style: TextStyle(color: _textMuted)),
+                          trailing: Text(fmtDateTime(h['created_at']), style: TextStyle(color: _textMuted)),
                         ),
                     ]),
                   ),

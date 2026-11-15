@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
-import 'add_followup_form.dart';
-import 'add_lead_form.dart';
-import 'add_meeting_form.dart';
-import 'add_quotation_form.dart';
+import '../../features/leads/add_lead_form.dart';
+import '../../features/meetings/add_meeting_form.dart';
+import '../../features/followups/add_followup_form.dart';
+import '../../features/quotations/add_quotation_form.dart';
+
 
 /// Round "+" button (bottom right). Tap it and a small box opens above it
 /// with: Add Lead, Add Meeting, Add Follow-up, Create Quotation.

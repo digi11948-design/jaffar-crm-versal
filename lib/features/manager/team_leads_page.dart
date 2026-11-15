@@ -1,13 +1,13 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-
+import 'package:csv/csv.dart';
+import 'package:universal_html/html.dart' as html;
+import '../../core/widgets/cyber_background.dart';
 import '../leads/add_lead_screen.dart';
 import '../leads/lead_detail_screen.dart';
-
-// Theme import
-import '../../app_theme.dart';
+import '../../config/app_theme.dart';
+import '../../providers/lead_provider.dart';
 
 // --- DYNAMIC COLORS ---
 Color get _bgColor => AppThemes.current.bgColor;
@@ -19,20 +19,14 @@ Color get _textMuted => AppThemes.current.textMuted;
 Color get _borderColor => AppThemes.current.borderColor;
 
 class TeamLeadsPage extends ConsumerStatefulWidget {
-  const TeamLeadsPage({super.key});
+  final String? initialLeadId;
+  const TeamLeadsPage({super.key, this.initialLeadId});
 
   @override
   ConsumerState<TeamLeadsPage> createState() => _TeamLeadsPageState();
 }
 
-class _TeamLeadsPageState extends ConsumerState<TeamLeadsPage> with TickerProviderStateMixin {
-  late AnimationController _sphereController;
-  late AnimationController _ringController;
-  double _mouseX = 0;
-  double _mouseY = 0;
-
-  bool _isLoading = true;
-  List<Map<String, dynamic>> _leads = [];
+class _TeamLeadsPageState extends ConsumerState<TeamLeadsPage> {
   List<Map<String, dynamic>> _agents = [];
 
   // Filters
@@ -40,6 +34,9 @@ class _TeamLeadsPageState extends ConsumerState<TeamLeadsPage> with TickerProvid
   String? _statusFilter;
   String? _agentFilter;
   bool _onlyUnapproved = false;
+
+  // View Mode Toggle
+  bool _isCardView = true;
 
   final _searchController = TextEditingController();
 
@@ -57,61 +54,44 @@ class _TeamLeadsPageState extends ConsumerState<TeamLeadsPage> with TickerProvid
   @override
   void initState() {
     super.initState();
-    _sphereController = AnimationController(vsync: this, duration: const Duration(seconds: 20))..repeat();
-    _ringController = AnimationController(vsync: this, duration: const Duration(seconds: 15))..repeat();
-    _fetchData();
+    _fetchAgents();
+
+    if (widget.initialLeadId != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => LeadDetailScreen(
+              leadId: widget.initialLeadId!,
+              canAssign: true,
+            ),
+          ),
+        );
+      });
+    }
   }
 
   @override
   void dispose() {
-    _sphereController.dispose();
-    _ringController.dispose();
     _searchController.dispose();
     super.dispose();
   }
 
-  Future<void> _fetchData() async {
-    setState(() => _isLoading = true);
+  Future<void> _fetchAgents() async {
     try {
-      final db = Supabase.instance.client;
-
-      // FIX: is_deleted ko false YA NULL dono fetch karein taake agent ki updates show hon
-      final leadsRes = await db
-          .from('leads')
-          .select('id, lead_code, business_name, phone, status, approval_status, owner_id, next_follow_up_at')
-          .or('is_deleted.eq.false,is_deleted.is.null')
-          .order('created_at', ascending: false);
-
-      final agentsRes = await db
+      final agentsRes = await Supabase.instance.client
           .from('profiles')
           .select('id, full_name')
           .eq('role', 'sales_agent')
-          .eq('status', 'active')
           .order('full_name');
 
-      final agentsList = List<Map<String, dynamic>>.from(agentsRes as List);
-
-      final Map<String, String> agentNames = {};
-      for (var a in agentsList) {
-        agentNames[a['id'] as String] = a['full_name'] as String? ?? 'Unknown';
+      if (mounted) {
+        setState(() {
+          _agents = List<Map<String, dynamic>>.from(agentsRes as List);
+        });
       }
-
-      final leadsList = List<Map<String, dynamic>>.from(leadsRes as List).map((lead) {
-        final ownerId = lead['owner_id'] as String?;
-        return {
-          ...lead,
-          'owner_name': ownerId != null ? (agentNames[ownerId] ?? 'Assigned Agent') : null,
-        };
-      }).toList();
-
-      setState(() {
-        _leads = leadsList;
-        _agents = agentsList;
-        _isLoading = false;
-      });
     } catch (e) {
-      setState(() => _isLoading = false);
-      if (mounted) _showToast('Error loading data: $e', isError: true);
+      if (mounted) _showToast('Error loading agents: $e', isError: true);
     }
   }
 
@@ -123,19 +103,48 @@ class _TeamLeadsPageState extends ConsumerState<TeamLeadsPage> with TickerProvid
         content: Text(
           msg,
           style: TextStyle(
-            color: isError ? Colors.white : _bgColor,
+            color: isError ? AppThemes.current.textMain : _bgColor,
             fontWeight: FontWeight.bold,
           ),
         ),
-        backgroundColor: isError ? Colors.redAccent : _tealHighlight,
+        backgroundColor: isError ? AppThemes.current.dangerColorAccent : _tealHighlight,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
     );
   }
 
-  List<Map<String, dynamic>> get _filteredLeads {
-    return _leads.where((l) {
+  void _exportLeadsToCsv(List<Map<String, dynamic>> leads) {
+    List<List<dynamic>> rows = [
+      ['Lead Code', 'Business Name', 'Contact Person', 'Phone', 'Status', 'Approval Status', 'Assigned Agent', 'Budget']
+    ];
+
+    for (var lead in leads) {
+      rows.add([
+        lead['lead_code'] ?? '',
+        lead['business_name'] ?? '',
+        lead['contact_person'] ?? '',
+        lead['phone'] ?? '',
+        lead['status'] ?? '',
+        lead['approval_status'] ?? '',
+        lead['owner_name'] ?? 'Unassigned',
+        lead['budget_pkr'] ?? ''
+      ]);
+    }
+
+    String csvData = const ListToCsvConverter().convert(rows);
+    final bytes = html.Blob([csvData], 'text/csv');
+    final url = html.Url.createObjectUrlFromBlob(bytes);
+    html.AnchorElement(href: url)
+      ..setAttribute("download", "Team_Leads_Export.csv")
+      ..click();
+    html.Url.revokeObjectUrl(url);
+
+    _showToast('Leads exported successfully!');
+  }
+
+  List<Map<String, dynamic>> _filterLeads(List<Map<String, dynamic>> allLeads) {
+    return allLeads.where((l) {
       if (_searchQuery.isNotEmpty) {
         final q = _searchQuery.toLowerCase();
         final match = (l['business_name']?.toString().toLowerCase().contains(q) ?? false) ||
@@ -146,7 +155,7 @@ class _TeamLeadsPageState extends ConsumerState<TeamLeadsPage> with TickerProvid
       if (_statusFilter != null && l['status'] != _statusFilter) return false;
       if (_agentFilter != null) {
         if (_agentFilter == 'Unassigned') {
-          if (l['owner_id'] != null) return false;
+          if (l['owner_id'] != null && l['owner_id'].toString().trim().isNotEmpty && l['owner_id'].toString().trim().toLowerCase() != 'null') return false;
         } else {
           if (l['owner_id'] != _agentFilter) return false;
         }
@@ -158,69 +167,66 @@ class _TeamLeadsPageState extends ConsumerState<TeamLeadsPage> with TickerProvid
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _bgColor,
-      body: MouseRegion(
-        onHover: (event) {
-          setState(() {
-            _mouseX = (event.position.dx - MediaQuery.of(context).size.width / 2) * 0.0005;
-            _mouseY = (event.position.dy - MediaQuery.of(context).size.height / 2) * 0.0005;
-          });
-        },
-        child: Stack(
-          children: [
-            if (AppThemes.current.isDark)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: AnimatedBuilder(
-                    animation: Listenable.merge([_sphereController, _ringController]),
-                    builder: (context, child) {
-                      return CustomPaint(
-                        painter: _CyberBackgroundPainter(
-                          sphereValue: _sphereController.value,
-                          ringValue: _ringController.value,
-                          mouseX: _mouseX,
-                          mouseY: _mouseY,
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ),
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1300),
-                child: ListView(
+    final leadsAsync = ref.watch(leadsStreamProvider);
+
+    return CyberBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1300),
+            child: leadsAsync.when(
+              loading: () => Center(child: CircularProgressIndicator(color: _tealHighlight)),
+              error: (err, stack) => Center(child: Text('Error: $err', style: TextStyle(color: _textMain))),
+              data: (allLeads) {
+                final Map<String, String> agentNames = {};
+                for (var a in _agents) {
+                  agentNames[a['id'].toString()] = a['full_name']?.toString() ?? 'Unknown';
+                }
+
+                final leadsWithNames = allLeads.map((lead) {
+                  final ownerId = lead['owner_id']?.toString();
+                  final hasValidOwner = ownerId != null && ownerId.trim().isNotEmpty && ownerId.trim().toLowerCase() != 'null';
+                  return {
+                    ...lead,
+                    'owner_name': hasValidOwner ? (agentNames[ownerId] ?? 'Unknown Agent') : null,
+                  };
+                }).toList();
+
+                final filtered = _filterLeads(leadsWithNames);
+
+                // --- DEBUG PRINT (Yahan console mein dekhein) ---
+                if (leadsWithNames.isNotEmpty) {
+                  print("=== LEAD DEBUG ===");
+                  print("Total Leads: ${leadsWithNames.length}");
+                  print("First Lead ID: '${leadsWithNames.first['owner_id']}', Name: '${leadsWithNames.first['owner_name']}', Status: '${leadsWithNames.first['status']}', Budget: '${leadsWithNames.first['budget_pkr']}'");
+                }
+                // ---------------------------------------------
+
+                return ListView(
                   padding: const EdgeInsets.all(24),
                   children: [
-                    _buildHeader(),
+                    _buildHeader(filtered),
                     const SizedBox(height: 24),
-                    _buildStatsGrid(),
+                    _buildStatsGrid(leadsWithNames),
                     const SizedBox(height: 24),
                     _buildFilters(),
                     const SizedBox(height: 16),
-                    if (_isLoading)
-                      Center(
-                          child: Padding(
-                              padding: const EdgeInsets.all(40),
-                              child: CircularProgressIndicator(color: _tealHighlight)
-                          )
-                      )
-                    else if (_filteredLeads.isEmpty)
+                    if (filtered.isEmpty)
                       _buildEmptyState()
                     else
-                      _buildLeadsTable(),
+                      _buildLeadsBody(filtered),
                   ],
-                ),
-              ),
+                );
+              },
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildHeader(List<Map<String, dynamic>> filteredLeads) {
     return _GlassCard(
       padding: const EdgeInsets.all(24),
       leftBorderColor: _tealHighlight,
@@ -239,8 +245,42 @@ class _TeamLeadsPageState extends ConsumerState<TeamLeadsPage> with TickerProvid
           ),
           Row(
             children: [
+              Container(
+                decoration: BoxDecoration(
+                  color: _bgColor,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: _borderColor),
+                ),
+                child: Row(
+                  children: [
+                    InkWell(
+                      onTap: () => setState(() => _isCardView = false),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: !_isCardView ? _tealHighlight.withValues(alpha: 0.2) : Colors.transparent,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Icon(Icons.view_list, size: 20, color: !_isCardView ? _tealHighlight : _textMuted),
+                      ),
+                    ),
+                    InkWell(
+                      onTap: () => setState(() => _isCardView = true),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: _isCardView ? _tealHighlight.withValues(alpha: 0.2) : Colors.transparent,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Icon(Icons.grid_view, size: 20, color: _isCardView ? _tealHighlight : _textMuted),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
               OutlinedButton.icon(
-                onPressed: () => _showToast('Exporting leads as CSV...'),
+                onPressed: () => _exportLeadsToCsv(filteredLeads),
                 icon: const Icon(Icons.download, size: 16),
                 label: const Text('Export CSV'),
                 style: OutlinedButton.styleFrom(
@@ -253,10 +293,10 @@ class _TeamLeadsPageState extends ConsumerState<TeamLeadsPage> with TickerProvid
               ElevatedButton.icon(
                 onPressed: () async {
                   final res = await Navigator.push(context, MaterialPageRoute(builder: (_) => const AddLeadScreen(canAssign: true)));
-                  if (res == true) _fetchData();
+                  if (res == true) {}
                 },
                 icon: const Icon(Icons.add, size: 16),
-                label: const Text('+ Add Lead'),
+                label: const Text('Add Lead'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _tealHighlight,
                   foregroundColor: _bgColor,
@@ -271,18 +311,47 @@ class _TeamLeadsPageState extends ConsumerState<TeamLeadsPage> with TickerProvid
     );
   }
 
-  Widget _buildStatsGrid() {
-    int unassigned = _leads.where((l) => l['owner_id'] == null).length;
-    int won = _leads.where((l) => l['status'] == 'won').length;
+  // YAHAN FIX HAI: Bilkul direct owner_id par check kar rahe hain
+  Widget _buildStatsGrid(List<Map<String, dynamic>> leads) {
+    int unassigned = 0;
+    for (var l in leads) {
+      final owner = l['owner_id'];
+      if (owner == null || owner.toString().trim().isEmpty || owner.toString().trim().toLowerCase() == 'null') {
+        unassigned++;
+      }
+    }
+
+    int won = leads.where((l) {
+      return l['status']?.toString().toLowerCase() == 'won';
+    }).length;
+
+    double pipelineValue = 0.0;
+    for (var l in leads) {
+      final status = l['status']?.toString().toLowerCase();
+      if (status != 'won' && status != 'lost') {
+        final budget = l['budget_pkr'];
+        if (budget != null) {
+          if (budget is num) {
+            pipelineValue += budget.toDouble();
+          } else {
+            pipelineValue += double.tryParse(budget.toString()) ?? 0.0;
+          }
+        }
+      }
+    }
+
+    String pipelineStr = pipelineValue >= 1000000
+        ? 'Rs. ${(pipelineValue / 1000000).toStringAsFixed(2)}M'
+        : 'Rs. ${(pipelineValue / 1000).toStringAsFixed(1)}K';
 
     return Wrap(
       spacing: 16,
       runSpacing: 16,
       children: [
-        _buildStatCard('Total Team Leads', '${_leads.length}', 'Across all agents', _tealHighlight),
-        _buildStatCard('Unassigned Leads', '$unassigned', 'Need distribution', Colors.redAccent),
-        _buildStatCard('Leads Won', '$won', 'This month', Colors.greenAccent),
-        _buildStatCard('Pipeline Value', 'Rs. 2.5M', 'Active leads value', _goldLight),
+        _buildStatCard('Total Team Leads', '${leads.length}', 'Across all agents', _tealHighlight),
+        _buildStatCard('Unassigned Leads', '$unassigned', 'Need distribution', AppThemes.current.dangerColorAccent),
+        _buildStatCard('Leads Won', '$won', 'This month', AppThemes.current.successColorAccent),
+        _buildStatCard('Pipeline Value', pipelineStr, 'Active leads value', _goldLight),
       ],
     );
   }
@@ -396,27 +465,30 @@ class _TeamLeadsPageState extends ConsumerState<TeamLeadsPage> with TickerProvid
     );
   }
 
-  Widget _buildLeadsTable() {
+  Widget _buildLeadsBody(List<Map<String, dynamic>> leads) {
+    final isWideScreen = MediaQuery.of(context).size.width > 1000;
+    final showTable = !_isCardView && isWideScreen;
+
     return _GlassCard(
       padding: const EdgeInsets.all(20),
-      child: LayoutBuilder(builder: (context, constraints) {
-        // Threshold barha diya taake table aur buttons aaram se fit hon
-        final isWide = constraints.maxWidth > 1100;
-
-        if (isWide) {
-          return Column(
-            children: [
-              _tableHeader(),
-              Divider(color: _borderColor, height: 24),
-              ..._filteredLeads.map((lead) => _leadRow(lead)).toList(),
-            ],
+      child: showTable
+          ? Column(
+        children: [
+          _tableHeader(),
+          Divider(color: _borderColor, height: 24),
+          ...leads.map((lead) => _leadRow(lead)).toList(),
+        ],
+      )
+          : Wrap(
+        spacing: 16,
+        runSpacing: 16,
+        children: leads.map((lead) {
+          return SizedBox(
+            width: isWideScreen ? 380 : double.infinity,
+            child: _leadCard(lead),
           );
-        } else {
-          return Column(
-            children: _filteredLeads.map((lead) => _leadCard(lead)).toList(),
-          );
-        }
-      }),
+        }).toList(),
+      ),
     );
   }
 
@@ -433,7 +505,7 @@ class _TeamLeadsPageState extends ConsumerState<TeamLeadsPage> with TickerProvid
         h('Status', 2),
         h('Assigned To', 3),
         h('Approval', 2),
-        h('Actions', 2), // Space manage ki gayi hai
+        h('Actions', 2),
       ],
     );
   }
@@ -466,16 +538,15 @@ class _TeamLeadsPageState extends ConsumerState<TeamLeadsPage> with TickerProvid
               const SizedBox(width: 8),
               Expanded(child: Text(ownerName, style: TextStyle(color: _textMain, fontSize: 12), overflow: TextOverflow.ellipsis))
             ])
-                : const Text('Unassigned', style: TextStyle(color: Colors.redAccent, fontSize: 12, fontStyle: FontStyle.italic)),
+                : Text('Unassigned', style: TextStyle(color: AppThemes.current.dangerColorAccent, fontSize: 12, fontStyle: FontStyle.italic)),
           ),
           Expanded(
               flex: 2,
               child: Text(
                   isApproved ? 'Approved' : 'Pending',
-                  style: TextStyle(color: isApproved ? Colors.greenAccent : Colors.redAccent, fontSize: 12, fontWeight: FontWeight.bold)
+                  style: TextStyle(color: isApproved ? AppThemes.current.successColorAccent : AppThemes.current.dangerColorAccent, fontSize: 12, fontWeight: FontWeight.bold)
               )
           ),
-          // FIX: Buttons ko Icons mein badal diya taake jagah bache aur "Assign" nazar aaye
           Expanded(
             flex: 2,
             child: Row(
@@ -486,12 +557,12 @@ class _TeamLeadsPageState extends ConsumerState<TeamLeadsPage> with TickerProvid
                   onPressed: () {
                     Navigator.push(context, MaterialPageRoute(builder: (_) => LeadDetailScreen(leadId: lead['id'], canAssign: true)));
                   },
-                  tooltip: 'View Details',
+                  tooltip: 'View / Edit Details',
                 ),
                 IconButton(
-                  icon: Icon(Icons.person_add, size: 20, color: Colors.blueAccent),
+                  icon: Icon(Icons.person_add, size: 20, color: _tealHighlight),
                   onPressed: () => _showAssignDialog(lead),
-                  tooltip: 'Assign Agent',
+                  tooltip: 'Assign / Reassign Agent', // NAYA: Tooltip change
                 ),
               ],
             ),
@@ -507,7 +578,11 @@ class _TeamLeadsPageState extends ConsumerState<TeamLeadsPage> with TickerProvid
 
     return Card(
       color: _bgColor,
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: _borderColor),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -529,15 +604,22 @@ class _TeamLeadsPageState extends ConsumerState<TeamLeadsPage> with TickerProvid
               ],
             ),
             const SizedBox(height: 12),
+            Divider(color: _borderColor, height: 1),
+            const SizedBox(height: 12),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(lead['phone'] ?? 'N/A', style: TextStyle(fontFamily: 'monospace', color: _textMuted, fontSize: 12)),
-                Text(isApproved ? 'Approved' : 'Pending', style: TextStyle(color: isApproved ? Colors.greenAccent : Colors.redAccent, fontSize: 12, fontWeight: FontWeight.bold)),
+                Row(
+                  children: [
+                    Icon(Icons.phone, size: 14, color: _textMuted),
+                    const SizedBox(width: 4),
+                    Text(lead['phone'] ?? 'N/A', style: TextStyle(fontFamily: 'monospace', color: _textMuted, fontSize: 12)),
+                  ],
+                ),
+                Text(isApproved ? 'Approved' : 'Pending', style: TextStyle(color: isApproved ? AppThemes.current.successColorAccent : AppThemes.current.dangerColorAccent, fontSize: 12, fontWeight: FontWeight.bold)),
               ],
             ),
             const SizedBox(height: 12),
-            // FIX: Mobile view mein Assign button ko clear aur visible banaya
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -545,18 +627,33 @@ class _TeamLeadsPageState extends ConsumerState<TeamLeadsPage> with TickerProvid
                   children: [
                     Icon(Icons.person, size: 14, color: _textMuted),
                     const SizedBox(width: 4),
-                    Text(ownerName ?? 'Unassigned', style: TextStyle(color: ownerName != null ? _textMain : Colors.redAccent, fontSize: 12)),
+                    Text(ownerName ?? 'Unassigned', style: TextStyle(color: ownerName != null ? _textMain : AppThemes.current.dangerColorAccent, fontSize: 12)),
                   ],
                 ),
-                TextButton.icon(
-                  onPressed: () => _showAssignDialog(lead),
-                  icon: Icon(Icons.person_add, size: 16, color: _tealHighlight),
-                  label: Text('Assign', style: TextStyle(fontSize: 12, color: _tealHighlight, fontWeight: FontWeight.bold)),
-                  style: TextButton.styleFrom(
-                    backgroundColor: _tealHighlight.withValues(alpha: 0.1),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                  ),
-                ),
+                Row(
+                  children: [
+                    IconButton(
+                      icon: Icon(Icons.visibility, size: 18, color: _tealHighlight),
+                      onPressed: () {
+                        Navigator.push(context, MaterialPageRoute(builder: (_) => LeadDetailScreen(leadId: lead['id'], canAssign: true)));
+                      },
+                      constraints: const BoxConstraints(),
+                      padding: const EdgeInsets.all(8),
+                      tooltip: 'View / Edit Details',
+                    ),
+                    TextButton.icon(
+                      onPressed: () => _showAssignDialog(lead),
+                      icon: Icon(Icons.person_add, size: 16, color: _tealHighlight),
+                      // NAYA: Agar ownerName null hai toh 'Assign' warna 'Reassign'
+                      label: Text(ownerName == null ? 'Assign' : 'Reassign', style: TextStyle(fontSize: 12, color: _tealHighlight, fontWeight: FontWeight.bold)),
+                      style: TextButton.styleFrom(
+                        backgroundColor: _tealHighlight.withValues(alpha: 0.1),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                        minimumSize: Size.zero,
+                      ),
+                    ),
+                  ],
+                )
               ],
             )
           ],
@@ -568,10 +665,10 @@ class _TeamLeadsPageState extends ConsumerState<TeamLeadsPage> with TickerProvid
   Widget _statusPill(String status) {
     Color color;
     switch (status) {
-      case 'won': color = Colors.greenAccent; break;
-      case 'lost': color = Colors.redAccent; break;
-      case 'new': color = Colors.blueAccent; break;
-      case 'interested': color = Colors.orangeAccent; break;
+      case 'won': color = AppThemes.current.successColorAccent; break;
+      case 'lost': color = AppThemes.current.dangerColorAccent; break;
+      case 'new': color = _tealHighlight; break;
+      case 'interested': color = _goldLight; break;
       case 'quotation_sent': color = _goldLight; break;
       default: color = _tealHighlight;
     }
@@ -632,7 +729,6 @@ class _TeamLeadsPageState extends ConsumerState<TeamLeadsPage> with TickerProvid
                           try {
                             await Supabase.instance.client.from('leads').update({'owner_id': selectedAgent}).eq('id', lead['id']);
                             Navigator.pop(ctx);
-                            _fetchData();
                             _showToast('Lead assigned successfully!');
                           } catch (e) {
                             _showToast('Error: $e', isError: true);
@@ -668,7 +764,7 @@ class _TeamLeadsPageState extends ConsumerState<TeamLeadsPage> with TickerProvid
   }
 }
 
-// --- FIXED Custom Glass Card Widget ---
+// --- FIXED Glass Card Widget ---
 class _GlassCard extends StatelessWidget {
   final Widget child;
   final EdgeInsets padding;
@@ -689,68 +785,16 @@ class _GlassCard extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (leftBorderColor != null)
-                Container(width: 4, color: leftBorderColor),
-              Expanded(
-                child: Padding(
-                  padding: padding,
-                  child: child,
-                ),
-              ),
-            ],
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border(
+              left: leftBorderColor != null ? BorderSide(color: leftBorderColor!, width: 4) : BorderSide.none,
+            ),
           ),
+          padding: padding,
+          child: child,
         ),
       ),
     );
   }
-}
-
-// --- 3D Background Painter ---
-class _CyberBackgroundPainter extends CustomPainter {
-  final double sphereValue;
-  final double ringValue;
-  final double mouseX;
-  final double mouseY;
-
-  _CyberBackgroundPainter({required this.sphereValue, required this.ringValue, required this.mouseX, required this.mouseY});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width * 0.7, size.height * 0.3);
-
-    final spherePaint = Paint()
-      ..color = const Color(0xFF14B8A6).withValues(alpha: 0.1)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-
-    canvas.save();
-    canvas.translate(center.dx, center.dy);
-    canvas.rotate(sphereValue * math.pi * 2 + mouseX);
-
-    for (int i = 0; i < 5; i++) {
-      canvas.drawOval(Rect.fromCenter(center: Offset.zero, width: 300, height: 100 + i * 40), spherePaint);
-    }
-    canvas.restore();
-
-    final ringPaint = Paint()
-      ..color = const Color(0xFFF2C14E).withValues(alpha: 0.6)
-      ..style = PaintingStyle.fill;
-
-    final particleCount = 60;
-    for (int i = 0; i < particleCount; i++) {
-      final angle = (i / particleCount) * math.pi * 2 + (ringValue * math.pi * 2);
-      final radius = 180 + math.sin(angle * 3) * 20;
-      final x = center.dx + math.cos(angle) * radius;
-      final y = center.dy + math.sin(angle) * radius * 0.4;
-
-      canvas.drawCircle(Offset(x, y), 2, ringPaint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _CyberBackgroundPainter old) => true;
 }

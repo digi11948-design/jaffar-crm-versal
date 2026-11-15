@@ -1,20 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'form_kit.dart';
+import '../../core/widgets/form_kit.dart';
 
-/// Opens the Create Quotation popup. Returns true when a quotation was saved.
 Future<bool?> showAddQuotationForm(BuildContext context) =>
     showDialog<bool>(context: context, builder: (_) => const _AddQuotationForm());
 
-/// One service line of the quotation.
 class _Item {
   _Item()
       : desc = TextEditingController(),
         qty = TextEditingController(text: '1'),
         price = TextEditingController();
 
-  int service = 0; // index in kServiceChoices
+  int service = 0;
   final TextEditingController desc;
   final TextEditingController qty;
   final TextEditingController price;
@@ -94,7 +92,6 @@ class _AddQuotationFormState extends State<_AddQuotationForm> {
     super.dispose();
   }
 
-  // Same maths as the database trigger, so the numbers on screen match.
   ({double sub, double disc, double tax, double total}) _calc() {
     final sub = _items.fold<double>(0, (a, i) => a + i.total);
     final dv = double.tryParse(_discount.text.trim().replaceAll(',', '')) ?? 0;
@@ -158,8 +155,6 @@ class _AddQuotationFormState extends State<_AddQuotationForm> {
       final terms = _terms.text.trim();
       final notes = _notes.text.trim();
 
-      // The database only accepts a new quotation as a Draft with subtotal 0.
-      // The subtotal and total are worked out by the database from the items.
       final q = await db
           .from('quotations')
           .insert({
@@ -194,7 +189,6 @@ class _AddQuotationFormState extends State<_AddQuotationForm> {
           },
       ]);
 
-      // Read it back so the agent sees the total the database calculated.
       String message = 'Quotation saved as Draft.';
       try {
         final saved = await db
@@ -214,7 +208,6 @@ class _AddQuotationFormState extends State<_AddQuotationForm> {
         Navigator.pop(context, true);
       }
     } on PostgrestException catch (e) {
-      // Do not leave an empty draft behind if the items failed.
       if (quoteId != null) {
         try {
           await db.from('quotations').delete().eq('id', quoteId);
@@ -254,7 +247,6 @@ class _AddQuotationFormState extends State<_AddQuotationForm> {
                   : () {
                 final gone = _items[n];
                 setState(() => _items.removeAt(n));
-                // Dispose after the row has left the screen.
                 WidgetsBinding.instance
                     .addPostFrameCallback((_) => gone.dispose());
               },
@@ -269,7 +261,7 @@ class _AddQuotationFormState extends State<_AddQuotationForm> {
               for (var i = 0; i < kServiceChoices.length; i++)
                 i: kServiceChoices[i].label,
             },
-            onChanged: (v) => setState(() => it.service = v),
+            onChanged: (v) => setState(() => it.service = v ?? it.service),
           ),
         ),
         labeled(
@@ -399,7 +391,7 @@ class _AddQuotationFormState extends State<_AddQuotationForm> {
               FDrop<String>(
                 value: _currency,
                 items: _currencies,
-                onChanged: (v) => setState(() => _currency = v),
+                onChanged: (v) => setState(() => _currency = v ?? _currency),
               ),
             ),
             labeled(
@@ -436,7 +428,7 @@ class _AddQuotationFormState extends State<_AddQuotationForm> {
                 value: _discType,
                 items: _discountTypes,
                 onChanged: (v) => setState(() {
-                  _discType = v;
+                  _discType = v ?? _discType;
                   if (v == 'none') _discount.clear();
                 }),
               ),

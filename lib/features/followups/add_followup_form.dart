@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'form_kit.dart';
+import '../../core/widgets/form_kit.dart';
 
-/// Opens the Add Follow-up popup. Returns true when a follow-up was saved.
 Future<bool?> showAddFollowupForm(BuildContext context) => showDialog<bool>(
     context: context, builder: (_) => const _AddFollowupForm());
 
@@ -68,8 +67,6 @@ class _AddFollowupFormState extends State<_AddFollowupForm> {
     try {
       final name = _client.text.trim();
       final phone = _phone.text.trim();
-      // The table has no name or phone column, so for a client who is not
-      // one of my leads they are written at the start of the note.
       final head = _lead == null
           ? 'Client: $name${phone.isEmpty ? '' : ' | Phone: $phone'}'
           : null;
@@ -141,7 +138,7 @@ class _AddFollowupFormState extends State<_AddFollowupForm> {
                   if (d != null) setState(() => _date = d);
                 })),
             labeled(context, 'Time',
-                TimeBox(value: _time, onChanged: (t) => setState(() => _time = t))),
+                TimeBox(value: _time, onChanged: (t) => setState(() => _time = t!))),
           ),
           twoCols(
             labeled(
@@ -150,14 +147,14 @@ class _AddFollowupFormState extends State<_AddFollowupForm> {
                 FDrop<String>(
                     value: _purpose,
                     items: _purposes,
-                    onChanged: (v) => setState(() => _purpose = v))),
+                    onChanged: (v) => setState(() => _purpose = v ?? _purpose))),
             labeled(
                 context,
                 'Status',
                 FDrop<String>(
                     value: _status,
                     items: _statuses,
-                    onChanged: (v) => setState(() => _status = v))),
+                    onChanged: (v) => setState(() => _status = v ?? _status))),
           ),
           labeled(context, 'Previous discussion / result',
               FText(controller: _discussion, lines: 3)),

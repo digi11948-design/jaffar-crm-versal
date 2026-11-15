@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../app_theme.dart'; // Theme import add kiya
+import '../../config/app_theme.dart'; // Theme ab config folder se aa rahi hai
 import '../../core/widgets/app_shell.dart';
 import '../../models/profile.dart';
 import '../calendar/calendar_page.dart';
@@ -12,11 +12,15 @@ import '../meetings/meetings_page.dart';
 import '../quotations/quotations_page.dart';
 import '../tasks/tasks_page.dart';
 import 'dashboard_page.dart';
-import 'profile_page.dart';
-import '../workspace/notifications_page.dart';
+
+// Shared Pages (Kyunki workspace ab shared ban gaya hai)
+import '../shared/profile_page.dart';
+import '../shared/notifications_page.dart';
+import '../shared/performance_page.dart';
+import '../shared/activity_page.dart';
+
+// Leads
 import '../leads/walking_leads_page.dart';
-import '../workspace/performance_page.dart';
-import '../workspace/activity_page.dart';
 
 class AgentHome extends ConsumerWidget {
   const AgentHome({super.key, required this.profile});

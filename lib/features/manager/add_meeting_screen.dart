@@ -1,13 +1,6 @@
 import 'package:flutter/material.dart';
 
-// --- Cyber Dark Colors ---
-const _bgColor = Color(0xFF090D16);
-const _glassBg = Color(0xCC0F172A);
-const _tealHighlight = Color(0xFF14B8A6);
-const _goldLight = Color(0xFFF2C14E);
-const _textMain = Color(0xFFE2E8F0);
-const _textMuted = Color(0xFF94A3B8);
-const _borderColor = Color(0x3314B8A6);
+import '../../config/app_theme.dart'; // Theme Import
 
 class AddMeetingScreen extends StatefulWidget {
   const AddMeetingScreen({super.key});
@@ -48,7 +41,10 @@ class _AddMeetingScreenState extends State<AddMeetingScreen> {
     if (_formKey.currentState!.validate()) {
       // Yahan aap Supabase me save karne ka code likh sakte hain
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Meeting Scheduled Successfully!'), backgroundColor: _tealHighlight),
+        SnackBar(
+            content: const Text('Meeting Scheduled Successfully!'),
+            backgroundColor: AppThemes.current.tealHighlight
+        ),
       );
       Navigator.pop(context, true); // Wapas page par bhej dein
     }
@@ -57,11 +53,11 @@ class _AddMeetingScreenState extends State<AddMeetingScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bgColor,
+      backgroundColor: AppThemes.current.bgColor,
       appBar: AppBar(
-        backgroundColor: _bgColor,
-        title: const Text('Schedule New Meeting', style: TextStyle(color: Colors.white)),
-        iconTheme: const IconThemeData(color: _tealHighlight),
+        backgroundColor: AppThemes.current.bgColor,
+        title: Text('Schedule New Meeting', style: TextStyle(color: AppThemes.current.textMain)),
+        iconTheme: IconThemeData(color: AppThemes.current.tealHighlight),
         elevation: 0,
       ),
       body: Center(
@@ -75,9 +71,9 @@ class _AddMeetingScreenState extends State<AddMeetingScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Header
-                  const Text('Meeting Details', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white)),
+                  Text('Meeting Details', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppThemes.current.textMain)),
                   const SizedBox(height: 8),
-                  const Text('Fill in the client details to schedule a meeting.', style: TextStyle(color: _textMuted)),
+                  Text('Fill in the client details to schedule a meeting.', style: TextStyle(color: AppThemes.current.textMuted)),
                   const SizedBox(height: 32),
 
                   // Form Fields
@@ -115,14 +111,14 @@ class _AddMeetingScreenState extends State<AddMeetingScreen> {
                     children: [
                       TextButton(
                         onPressed: () => Navigator.pop(context),
-                        child: const Text('Cancel', style: TextStyle(color: _textMuted)),
+                        child: Text('Cancel', style: TextStyle(color: AppThemes.current.textMuted)),
                       ),
                       const SizedBox(width: 16),
                       ElevatedButton(
                         onPressed: _saveMeeting,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: _tealHighlight,
-                          foregroundColor: _bgColor,
+                          backgroundColor: AppThemes.current.tealHighlight,
+                          foregroundColor: AppThemes.current.bgColor,
                           padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         ),
@@ -143,23 +139,23 @@ class _AddMeetingScreenState extends State<AddMeetingScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 13, color: _textMuted, fontWeight: FontWeight.bold)),
+        Text(label, style: TextStyle(fontSize: 13, color: AppThemes.current.textMuted, fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),
         TextFormField(
           controller: controller,
           maxLines: maxLines,
           keyboardType: keyboardType,
-          style: const TextStyle(color: Colors.white),
+          style: TextStyle(color: AppThemes.current.textMain),
           validator: (value) => value == null || value.isEmpty ? 'This field is required' : null,
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: TextStyle(color: _textMuted.withValues(alpha: 0.5), fontSize: 13),
-            prefixIcon: Icon(icon, color: _tealHighlight, size: 18),
+            hintStyle: TextStyle(color: AppThemes.current.textMuted.withValues(alpha: 0.5), fontSize: 13),
+            prefixIcon: Icon(icon, color: AppThemes.current.tealHighlight, size: 18),
             filled: true,
-            fillColor: _glassBg,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: _borderColor)),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: _borderColor)),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: _tealHighlight)),
+            fillColor: AppThemes.current.glassBg,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: AppThemes.current.borderColor)),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: AppThemes.current.borderColor)),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: AppThemes.current.tealHighlight)),
           ),
         ),
       ],
@@ -170,19 +166,19 @@ class _AddMeetingScreenState extends State<AddMeetingScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 13, color: _textMuted, fontWeight: FontWeight.bold)),
+        Text(label, style: TextStyle(fontSize: 13, color: AppThemes.current.textMuted, fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),
         DropdownButtonFormField<String>(
           value: value,
-          items: items.map((e) => DropdownMenuItem(value: e, child: Text(e, style: const TextStyle(color: Colors.white, fontSize: 13)))).toList(),
+          items: items.map((e) => DropdownMenuItem(value: e, child: Text(e, style: TextStyle(color: AppThemes.current.textMain, fontSize: 13)))).toList(),
           onChanged: onChanged,
-          dropdownColor: _glassBg,
+          dropdownColor: AppThemes.current.glassBg,
           decoration: InputDecoration(
             filled: true,
-            fillColor: _glassBg,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: _borderColor)),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: _borderColor)),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: _tealHighlight)),
+            fillColor: AppThemes.current.glassBg,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: AppThemes.current.borderColor)),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: AppThemes.current.borderColor)),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: AppThemes.current.tealHighlight)),
           ),
           validator: (val) => val == null ? 'Please select' : null,
         ),

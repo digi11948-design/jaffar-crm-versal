@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../core/constants/app_colors.dart';
+import '../../config/app_theme.dart'; // Theme import
 import '../../core/helpers/format.dart';
 import '../../providers/lead_providers.dart';
 
@@ -48,7 +48,7 @@ int stageIndex(String status) {
 void flowMsg(BuildContext c, String t, {bool bad = false}) {
   ScaffoldMessenger.of(c).showSnackBar(SnackBar(
     content: Text(t),
-    backgroundColor: bad ? AppColors.danger : null,
+    backgroundColor: bad ? AppThemes.current.dangerColor : null,
   ));
 }
 
@@ -85,21 +85,21 @@ class FlowBadge extends StatelessWidget {
 List<Widget> leadBadges(Map<String, dynamic> l) {
   final a = l['approval_status']?.toString() ?? 'approved';
   return [
-    if (a == 'pending') const FlowBadge('Unapproved', AppColors.orange),
-    if (a == 'rejected') const FlowBadge('Rejected', AppColors.danger),
+    if (a == 'pending') FlowBadge('Unapproved', AppThemes.current.goldLight),
+    if (a == 'rejected') FlowBadge('Rejected', AppThemes.current.dangerColor),
     if (l['has_pending_update'] == true)
-      const FlowBadge('Update unapproved', AppColors.gold),
+      FlowBadge('Update unapproved', AppThemes.current.goldLight),
   ];
 }
 
 Color updateStatusColor(String s) {
   switch (s) {
     case 'approved':
-      return AppColors.success;
+      return AppThemes.current.successColor;
     case 'rejected':
-      return AppColors.danger;
+      return AppThemes.current.dangerColor;
     default:
-      return AppColors.orange;
+      return AppThemes.current.goldLight;
   }
 }
 
@@ -128,15 +128,15 @@ class StageTimeline extends StatelessWidget {
       IconData icon;
       bool filled;
       if (waiting) {
-        c = AppColors.orange;
+        c = AppThemes.current.goldLight;
         icon = Icons.hourglass_top;
         filled = false;
       } else if (done) {
-        c = AppColors.success;
+        c = AppThemes.current.successColor;
         icon = Icons.check;
         filled = true;
       } else if (current) {
-        c = AppColors.primary;
+        c = AppThemes.current.tealHighlight;
         icon = i == 4 ? Icons.emoji_events : Icons.circle;
         filled = true;
       } else {
@@ -157,7 +157,7 @@ class StageTimeline extends StatelessWidget {
             ),
             child: Icon(icon,
                 size: current && i != 4 ? 8 : 15,
-                color: filled ? Colors.white : c),
+                color: filled ? AppThemes.current.textMain : c),
           ),
           const SizedBox(height: 6),
           FittedBox(
@@ -185,7 +185,7 @@ class StageTimeline extends StatelessWidget {
                 height: 2,
                 margin: const EdgeInsets.only(top: 13),
                 color: (!lost && cur >= 0 && i <= cur)
-                    ? AppColors.success
+                    ? AppThemes.current.successColor
                     : theme.dividerColor,
               ),
             ),
@@ -417,7 +417,7 @@ Future<void> showUpdateDialog(
                   if (error != null) ...[
                     const SizedBox(height: 8),
                     Text(error!,
-                        style: const TextStyle(color: AppColors.danger)),
+                        style: TextStyle(color: AppThemes.current.dangerColor)),
                   ],
                 ],
               ),

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../app_theme.dart'; // Path apne project ke mutabiq check kar lein
+import '../config/app_theme.dart'; // Path apne project ke mutabiq check kar lein
 
 /// Theme Manager jo AppThemes ki list handle karta hai.
 class ThemeModeNotifier extends Notifier<ThemeModel> {

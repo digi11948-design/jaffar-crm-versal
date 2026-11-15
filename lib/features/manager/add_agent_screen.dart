@@ -1,12 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-// --- Cyber Dark Colors ---
-const _bgColor = Color(0xFF090D16);
-const _glassBg = Color(0xCC0F172A);
-const _tealHighlight = Color(0xFF14B8A6);
-const _textMuted = Color(0xFF94A3B8);
-const _borderColor = Color(0x3314B8A6);
+import '../../config/app_theme.dart'; // Theme Import
 
 class AddAgentScreen extends StatefulWidget {
   const AddAgentScreen({super.key});
@@ -58,7 +53,7 @@ class _AddAgentScreenState extends State<AddAgentScreen> {
       if (authRes.user != null && authRes.user!.identities != null && authRes.user!.identities!.isEmpty) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Yeh email pehle se registered hai!'), backgroundColor: Colors.redAccent),
+            SnackBar(content: const Text('Yeh email pehle se registered hai!'), backgroundColor: AppThemes.current.dangerColorAccent),
           );
         }
         // Agar email pehle se hai, toh manager ka session wapas restore karein
@@ -87,7 +82,7 @@ class _AddAgentScreenState extends State<AddAgentScreen> {
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Agent Account Successfully Created!'), backgroundColor: _tealHighlight),
+            SnackBar(content: const Text('Agent Account Successfully Created!'), backgroundColor: AppThemes.current.tealHighlight),
           );
           Navigator.pop(context, true); // Wapas my team page par bhej dein
         }
@@ -97,7 +92,7 @@ class _AddAgentScreenState extends State<AddAgentScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
               content: Text(e.code == 'user_already_exists' ? 'Yeh email pehle se registered hai!' : 'Auth Error: ${e.message}'),
-              backgroundColor: Colors.redAccent
+              backgroundColor: AppThemes.current.dangerColorAccent
           ),
         );
       }
@@ -108,7 +103,7 @@ class _AddAgentScreenState extends State<AddAgentScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: ${e.toString()}'), backgroundColor: Colors.redAccent),
+          SnackBar(content: Text('Error: ${e.toString()}'), backgroundColor: AppThemes.current.dangerColorAccent),
         );
       }
       // Error aane par bhi session restore karein
@@ -125,12 +120,12 @@ class _AddAgentScreenState extends State<AddAgentScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _bgColor,
+      backgroundColor: AppThemes.current.bgColor,
       appBar: AppBar(
-        backgroundColor: _bgColor,
+        backgroundColor: AppThemes.current.bgColor,
         elevation: 0,
-        iconTheme: const IconThemeData(color: _tealHighlight),
-        title: const Text('Add New Agent', style: TextStyle(color: Colors.white)),
+        iconTheme: IconThemeData(color: AppThemes.current.tealHighlight),
+        title: Text('Add New Agent', style: TextStyle(color: AppThemes.current.textMain)),
       ),
       body: Center(
         child: ConstrainedBox(
@@ -142,9 +137,9 @@ class _AddAgentScreenState extends State<AddAgentScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Agent Details', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white)),
+                  Text('Agent Details', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppThemes.current.textMain)),
                   const SizedBox(height: 4),
-                  const Text('Create a new account for your sales agent.', style: TextStyle(color: _textMuted)),
+                  Text('Create a new account for your sales agent.', style: TextStyle(color: AppThemes.current.textMuted)),
                   const SizedBox(height: 24),
 
                   // Account Type Banner
@@ -152,15 +147,15 @@ class _AddAgentScreenState extends State<AddAgentScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: _tealHighlight.withValues(alpha: 0.1),
+                      color: AppThemes.current.tealHighlight.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: _tealHighlight.withValues(alpha: 0.3)),
+                      border: Border.all(color: AppThemes.current.tealHighlight.withValues(alpha: 0.3)),
                     ),
-                    child: const Row(
+                    child: Row(
                       children: [
-                        Icon(Icons.verified_user, color: _tealHighlight, size: 20),
-                        SizedBox(width: 8),
-                        Text('Account Type: Sales Agent', style: TextStyle(color: _tealHighlight, fontWeight: FontWeight.bold)),
+                        Icon(Icons.verified_user, color: AppThemes.current.tealHighlight, size: 20),
+                        const SizedBox(width: 8),
+                        Text('Account Type: Sales Agent', style: TextStyle(color: AppThemes.current.tealHighlight, fontWeight: FontWeight.bold)),
                       ],
                     ),
                   ),
@@ -176,11 +171,11 @@ class _AddAgentScreenState extends State<AddAgentScreen> {
                   const SizedBox(height: 16),
 
                   CheckboxListTile(
-                    title: const Text('Allow agent to change password on first login', style: TextStyle(color: _textMuted, fontSize: 13)),
+                    title: Text('Allow agent to change password on first login', style: TextStyle(color: AppThemes.current.textMuted, fontSize: 13)),
                     value: _canChangePassword,
                     onChanged: (val) => setState(() => _canChangePassword = val ?? true),
-                    activeColor: _tealHighlight,
-                    checkColor: _bgColor,
+                    activeColor: AppThemes.current.tealHighlight,
+                    checkColor: AppThemes.current.bgColor,
                     contentPadding: EdgeInsets.zero,
                     controlAffinity: ListTileControlAffinity.leading,
                   ),
@@ -191,13 +186,13 @@ class _AddAgentScreenState extends State<AddAgentScreen> {
                     child: ElevatedButton(
                       onPressed: _isLoading ? null : _createAgent,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: _tealHighlight,
-                        foregroundColor: _bgColor,
+                        backgroundColor: AppThemes.current.tealHighlight,
+                        foregroundColor: AppThemes.current.bgColor,
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
                       child: _isLoading
-                          ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: _bgColor, strokeWidth: 2))
+                          ? SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: AppThemes.current.bgColor, strokeWidth: 2))
                           : const Text('Create Agent Account', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                     ),
                   ),
@@ -214,12 +209,12 @@ class _AddAgentScreenState extends State<AddAgentScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 13, color: _textMuted, fontWeight: FontWeight.bold)),
+        Text(label, style: TextStyle(fontSize: 13, color: AppThemes.current.textMuted, fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),
         TextFormField(
           controller: controller,
           obscureText: isPassword,
-          style: const TextStyle(color: Colors.white),
+          style: TextStyle(color: AppThemes.current.textMain),
           keyboardType: isEmail ? TextInputType.emailAddress : TextInputType.text,
           validator: (val) {
             if (val == null || val.trim().isEmpty) return 'Yeh field khali nahi ho sakti';
@@ -228,12 +223,12 @@ class _AddAgentScreenState extends State<AddAgentScreen> {
             return null;
           },
           decoration: InputDecoration(
-            prefixIcon: Icon(icon, color: _tealHighlight, size: 18),
+            prefixIcon: Icon(icon, color: AppThemes.current.tealHighlight, size: 18),
             filled: true,
-            fillColor: _glassBg,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: _borderColor)),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: _borderColor)),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: _tealHighlight)),
+            fillColor: AppThemes.current.glassBg,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: AppThemes.current.borderColor)),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: AppThemes.current.borderColor)),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: AppThemes.current.tealHighlight)),
           ),
         ),
       ],

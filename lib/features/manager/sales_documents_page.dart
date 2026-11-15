@@ -1,9 +1,8 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-// Theme import (Path check kar lein)
-import '../../app_theme.dart';
+// Theme import
+import '../../config/app_theme.dart';
 
 // --- DYNAMIC COLORS ---
 Color get _bgColor => AppThemes.current.bgColor;
@@ -21,12 +20,7 @@ class SalesDocumentsPage extends ConsumerStatefulWidget {
   ConsumerState<SalesDocumentsPage> createState() => _SalesDocumentsPageState();
 }
 
-class _SalesDocumentsPageState extends ConsumerState<SalesDocumentsPage> with TickerProviderStateMixin {
-  late AnimationController _sphereController;
-  late AnimationController _ringController;
-  double _mouseX = 0;
-  double _mouseY = 0;
-
+class _SalesDocumentsPageState extends ConsumerState<SalesDocumentsPage> {
   int _activeTab = 0; // 0 = Sales, 1 = Documents
 
   // --- MOCK DATA ---
@@ -37,79 +31,31 @@ class _SalesDocumentsPageState extends ConsumerState<SalesDocumentsPage> with Ti
     {'client': 'TechNova Solutions', 'agent': 'Beta Agent', 'amount': 'Rs. 300,000', 'date': '10 Nov 2026', 'status': 'Paid'},
   ];
 
+  // Color hardcodes hata kar dynamic themes laga diye hain
   final List<Map<String, dynamic>> _documents = [
-    {'name': 'Quotation_Zenith.pdf', 'type': 'Quotation', 'size': '2.4 MB', 'date': 'Today', 'icon': Icons.request_quote, 'color': const Color(0xFF14B8A6)},
-    {'name': 'Contract_AlMadina.docx', 'type': 'Contract', 'size': '1.1 MB', 'date': 'Yesterday', 'icon': Icons.description, 'color': Colors.blueAccent},
-    {'name': 'Invoice_450k_Nov.pdf', 'type': 'Invoice', 'size': '0.8 MB', 'date': '12 Nov 2026', 'icon': Icons.receipt_long, 'color': const Color(0xFFF2C14E)},
-    {'name': 'Proposal_Faisalabad.pptx', 'type': 'Proposal', 'size': '5.2 MB', 'date': '10 Nov 2026', 'icon': Icons.slideshow, 'color': Colors.purpleAccent},
+    {'name': 'Quotation_Zenith.pdf', 'type': 'Quotation', 'size': '2.4 MB', 'date': 'Today', 'icon': Icons.request_quote},
+    {'name': 'Contract_AlMadina.docx', 'type': 'Contract', 'size': '1.1 MB', 'date': 'Yesterday', 'icon': Icons.description},
+    {'name': 'Invoice_450k_Nov.pdf', 'type': 'Invoice', 'size': '0.8 MB', 'date': '12 Nov 2026', 'icon': Icons.receipt_long},
+    {'name': 'Proposal_Faisalabad.pptx', 'type': 'Proposal', 'size': '5.2 MB', 'date': '10 Nov 2026', 'icon': Icons.slideshow},
   ];
 
   @override
-  void initState() {
-    super.initState();
-    _sphereController = AnimationController(vsync: this, duration: const Duration(seconds: 20))..repeat();
-    _ringController = AnimationController(vsync: this, duration: const Duration(seconds: 15))..repeat();
-  }
-
-  @override
-  void dispose() {
-    _sphereController.dispose();
-    _ringController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _bgColor,
-      body: MouseRegion(
-        onHover: (event) {
-          setState(() {
-            _mouseX = (event.position.dx - MediaQuery.of(context).size.width / 2) * 0.0005;
-            _mouseY = (event.position.dy - MediaQuery.of(context).size.height / 2) * 0.0005;
-          });
-        },
-        child: Stack(
+    // Scaffold, Stack aur animation hata di hai kyunke ManagerHome background handle kar raha hai
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1200),
+        child: ListView(
+          padding: const EdgeInsets.all(24),
           children: [
-            // Background Animation (Sirf Dark Mode)
-            if (AppThemes.current.isDark)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: AnimatedBuilder(
-                    animation: Listenable.merge([_sphereController, _ringController]),
-                    builder: (context, child) {
-                      return CustomPaint(
-                        painter: _CyberBackgroundPainter(
-                          sphereValue: _sphereController.value,
-                          ringValue: _ringController.value,
-                          mouseX: _mouseX,
-                          mouseY: _mouseY,
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ),
-
-            // Main Content
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1200),
-                child: ListView(
-                  padding: const EdgeInsets.all(24),
-                  children: [
-                    _buildHeader(),
-                    const SizedBox(height: 24),
-                    _buildStatsGrid(),
-                    const SizedBox(height: 24),
-                    _buildTabs(),
-                    const SizedBox(height: 20),
-                    if (_activeTab == 0) _buildSalesTable(),
-                    if (_activeTab == 1) _buildDocumentsGrid(),
-                  ],
-                ),
-              ),
-            ),
+            _buildHeader(),
+            const SizedBox(height: 24),
+            _buildStatsGrid(),
+            const SizedBox(height: 24),
+            _buildTabs(),
+            const SizedBox(height: 20),
+            if (_activeTab == 0) _buildSalesTable(),
+            if (_activeTab == 1) _buildDocumentsGrid(),
           ],
         ),
       ),
@@ -153,8 +99,8 @@ class _SalesDocumentsPageState extends ConsumerState<SalesDocumentsPage> with Ti
       runSpacing: 16,
       children: [
         _buildStatCard('Total Revenue', 'Rs. 1.72M', 'This month', _goldLight),
-        _buildStatCard('Deals Closed', '4', 'This month', Colors.greenAccent),
-        _buildStatCard('Pending Payments', 'Rs. 120K', '1 Invoice pending', Colors.redAccent),
+        _buildStatCard('Deals Closed', '4', 'This month', AppThemes.current.successColorAccent),
+        _buildStatCard('Pending Payments', 'Rs. 120K', '1 Invoice pending', AppThemes.current.dangerColorAccent),
         _buildStatCard('Total Documents', '${_documents.length}', 'Uploaded files', _tealHighlight),
       ],
     );
@@ -270,11 +216,11 @@ class _SalesDocumentsPageState extends ConsumerState<SalesDocumentsPage> with Ti
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: isPaid ? Colors.green.withValues(alpha: 0.1) : Colors.redAccent.withValues(alpha: 0.1),
+                  color: isPaid ? AppThemes.current.successColor.withValues(alpha: 0.1) : AppThemes.current.dangerColorAccent.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: isPaid ? Colors.green.withValues(alpha: 0.3) : Colors.redAccent.withValues(alpha: 0.3)),
+                  border: Border.all(color: isPaid ? AppThemes.current.successColor.withValues(alpha: 0.3) : AppThemes.current.dangerColorAccent.withValues(alpha: 0.3)),
                 ),
-                child: Text(sale['status'], style: TextStyle(color: isPaid ? Colors.green : Colors.redAccent, fontSize: 10, fontWeight: FontWeight.bold)),
+                child: Text(sale['status'], style: TextStyle(color: isPaid ? AppThemes.current.successColor : AppThemes.current.dangerColorAccent, fontSize: 10, fontWeight: FontWeight.bold)),
               ),
             ),
           ),
@@ -308,13 +254,23 @@ class _SalesDocumentsPageState extends ConsumerState<SalesDocumentsPage> with Ti
         itemCount: _documents.length,
         itemBuilder: (context, index) {
           final doc = _documents[index];
-          return _documentCard(doc);
+          return _documentCard(doc, index);
         },
       );
     });
   }
 
-  Widget _documentCard(Map<String, dynamic> doc) {
+  Widget _documentCard(Map<String, dynamic> doc, int index) {
+    // Document type ke hisaab se dynamic colors
+    Color docColor;
+    switch (doc['type']) {
+      case 'Quotation': docColor = _tealHighlight; break;
+      case 'Contract': docColor = AppThemes.current.successColor; break;
+      case 'Invoice': docColor = _goldLight; break;
+      case 'Proposal': docColor = AppThemes.current.dangerColorAccent; break;
+      default: docColor = _textMuted;
+    }
+
     return _GlassCard(
       padding: const EdgeInsets.all(16),
       child: Row(
@@ -322,11 +278,11 @@ class _SalesDocumentsPageState extends ConsumerState<SalesDocumentsPage> with Ti
           Container(
             width: 50, height: 50,
             decoration: BoxDecoration(
-              color: (doc['color'] as Color).withValues(alpha: 0.15),
+              color: docColor.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: (doc['color'] as Color).withValues(alpha: 0.3)),
+              border: Border.all(color: docColor.withValues(alpha: 0.3)),
             ),
-            child: Icon(doc['icon'], color: doc['color'], size: 24),
+            child: Icon(doc['icon'], color: docColor, size: 24),
           ),
           const SizedBox(width: 16),
           Expanded(
@@ -338,7 +294,7 @@ class _SalesDocumentsPageState extends ConsumerState<SalesDocumentsPage> with Ti
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    Text(doc['type'], style: TextStyle(fontSize: 10, color: doc['color'], fontWeight: FontWeight.bold)),
+                    Text(doc['type'], style: TextStyle(fontSize: 10, color: docColor, fontWeight: FontWeight.bold)),
                     const SizedBox(width: 8),
                     Text('• ${doc['size']}', style: TextStyle(fontSize: 10, color: _textMuted)),
                   ],
@@ -398,50 +354,4 @@ class _GlassCard extends StatelessWidget {
       ),
     );
   }
-}
-
-// --- 3D Background Painter ---
-class _CyberBackgroundPainter extends CustomPainter {
-  final double sphereValue;
-  final double ringValue;
-  final double mouseX;
-  final double mouseY;
-
-  _CyberBackgroundPainter({required this.sphereValue, required this.ringValue, required this.mouseX, required this.mouseY});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width * 0.7, size.height * 0.3);
-
-    final spherePaint = Paint()
-      ..color = const Color(0xFF14B8A6).withValues(alpha: 0.1)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-
-    canvas.save();
-    canvas.translate(center.dx, center.dy);
-    canvas.rotate(sphereValue * math.pi * 2 + mouseX);
-
-    for (int i = 0; i < 5; i++) {
-      canvas.drawOval(Rect.fromCenter(center: Offset.zero, width: 300, height: 100 + i * 40), spherePaint);
-    }
-    canvas.restore();
-
-    final ringPaint = Paint()
-      ..color = const Color(0xFFF2C14E).withValues(alpha: 0.6)
-      ..style = PaintingStyle.fill;
-
-    final particleCount = 60;
-    for (int i = 0; i < particleCount; i++) {
-      final angle = (i / particleCount) * math.pi * 2 + (ringValue * math.pi * 2);
-      final radius = 180 + math.sin(angle * 3) * 20;
-      final x = center.dx + math.cos(angle) * radius;
-      final y = center.dy + math.sin(angle) * radius * 0.4;
-
-      canvas.drawCircle(Offset(x, y), 2, ringPaint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _CyberBackgroundPainter old) => true;
 }

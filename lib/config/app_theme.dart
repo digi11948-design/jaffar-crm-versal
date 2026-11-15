@@ -1,8 +1,79 @@
 import 'package:flutter/material.dart';
 
-import '../core/constants/app_colors.dart';
+class ThemeModel {
+  final String name;
+  final bool isDark;
+  final Color bgColor;
+  final Color glassBg;
+  final Color tealHighlight; // Primary/Brand
+  final Color goldLight;     // Accent/Warning
+  final Color textMain;
+  final Color textMuted;
+  final Color borderColor;
+  final Color dangerColor;   // Red
+  final Color successColor;  // Green
 
-/// Light and dark themes that follow Jaffar_Sales_CRM.html.
+  const ThemeModel({
+    required this.name,
+    required this.isDark,
+    required this.bgColor,
+    required this.glassBg,
+    required this.tealHighlight,
+    required this.goldLight,
+    required this.textMain,
+    required this.textMuted,
+    required this.borderColor,
+    required this.dangerColor,
+    required this.successColor,
+  });
+
+  // --- NAYE GETTERS (Taake purane code mein errors khatam ho jayein) ---
+  Color get dangerColorAccent => dangerColor;
+  Color get successColorAccent => successColor;
+  Color get textMain24 => textMain.withValues(alpha: 0.24);
+  Color get textMain70 => textMain.withValues(alpha: 0.70);
+}
+
+class AppThemes {
+  AppThemes._();
+
+  static final List<ThemeModel> allThemes = [
+    // 1. MIDNIGHT PRO (Dark Mode)
+    const ThemeModel(
+      name: 'Midnight Pro',
+      isDark: true,
+      bgColor: Color(0xFF0F172A),
+      glassBg: Color(0xFF1E293B),
+      tealHighlight: Color(0xFF3B82F6),
+      goldLight: Color(0xFFF59E0B),
+      textMain: Color(0xFFF8FAFC),
+      textMuted: Color(0xFF94A3B8),
+      borderColor: Color(0xFF334155),
+      dangerColor: Color(0xFFEF4444), // Red 500
+      successColor: Color(0xFF22C55E), // Green 500
+    ),
+
+    // 2. CORPORATE LIGHT (Light Mode)
+    const ThemeModel(
+      name: 'Corporate Light',
+      isDark: false,
+      bgColor: Color(0xFFF8FAFC),
+      glassBg: Color(0xFFFFFFFF),
+      tealHighlight: Color(0xFF2563EB),
+      goldLight: Color(0xFF10B981),
+      textMain: Color(0xFF0F172A),
+      textMuted: Color(0xFF64748B),
+      borderColor: Color(0xFFE2E8F0),
+      dangerColor: Color(0xFFDC2626), // Red 600
+      successColor: Color(0xFF16A34A), // Green 600
+    ),
+  ];
+
+  // Default Theme (Midnight Pro)
+  static ThemeModel current = allThemes[0];
+}
+
+// Standard AppTheme Fallback
 class AppTheme {
   AppTheme._();
 
@@ -11,37 +82,30 @@ class AppTheme {
 
   static ThemeData _build(Brightness b) {
     final isDark = b == Brightness.dark;
-    final bg = isDark ? AppColors.darkBackground : AppColors.lightBackground;
-    final surface = isDark ? AppColors.darkSurface : AppColors.lightSurface;
-    final surface2 = isDark ? AppColors.darkSurface2 : AppColors.lightSurface2;
-    final text = isDark ? AppColors.darkText : AppColors.lightText;
-    final muted = isDark ? AppColors.darkMuted : AppColors.lightMuted;
-    final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
-    final primary = isDark ? AppColors.forestDark : AppColors.forest;
+    final theme = isDark ? AppThemes.allThemes[0] : AppThemes.allThemes[1];
+
+    final bg = theme.bgColor;
+    final surface = theme.glassBg;
+    final text = theme.textMain;
+    final muted = theme.textMuted;
+    final border = theme.borderColor;
+    final primary = theme.tealHighlight;
 
     final scheme = ColorScheme.fromSeed(
-      seedColor: AppColors.forest,
+      seedColor: primary,
       brightness: b,
     ).copyWith(
       primary: primary,
       onPrimary: Colors.white,
-      secondary: AppColors.mint,
       surface: surface,
       onSurface: text,
-      error: AppColors.danger,
       outline: border,
-      surfaceContainerHighest: surface2,
     );
 
     final base = ThemeData(brightness: b, useMaterial3: true);
     final textTheme = base.textTheme.apply(
       bodyColor: text,
       displayColor: text,
-    );
-
-    OutlineInputBorder outline(Color c, [double w = 1]) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
-      borderSide: BorderSide(color: c, width: w),
     );
 
     return base.copyWith(
@@ -54,21 +118,10 @@ class AppTheme {
         backgroundColor: surface,
         foregroundColor: text,
         elevation: 0,
-        scrolledUnderElevation: 0,
-        titleTextStyle:
-        textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
       ),
       cardTheme: CardThemeData(
         color: surface,
         elevation: 0,
-        margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(17),
-          side: BorderSide(color: border),
-        ),
-      ),
-      dialogTheme: DialogThemeData(
-        backgroundColor: surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(17),
           side: BorderSide(color: border),
@@ -79,70 +132,10 @@ class AppTheme {
         fillColor: bg,
         labelStyle: TextStyle(color: muted),
         hintStyle: TextStyle(color: muted),
-        contentPadding:
-        const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        border: outline(border),
-        enabledBorder: outline(border),
-        focusedBorder: outline(primary, 1.8),
-        errorBorder: outline(AppColors.danger),
-        focusedErrorBorder: outline(AppColors.danger, 1.8),
-      ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          backgroundColor: primary,
-          foregroundColor: Colors.white,
-          minimumSize: const Size.fromHeight(52),
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(11)),
-          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: border),
         ),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: isDark ? AppColors.mint : AppColors.forest,
-          backgroundColor: surface2,
-          minimumSize: const Size(0, 48),
-          side: BorderSide(color: border),
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(11)),
-          textStyle: const TextStyle(fontWeight: FontWeight.w700),
-        ),
-      ),
-      textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(
-          foregroundColor: isDark ? AppColors.mint : AppColors.forest,
-          textStyle: const TextStyle(fontWeight: FontWeight.w700),
-        ),
-      ),
-      floatingActionButtonTheme: FloatingActionButtonThemeData(
-        backgroundColor: primary,
-        foregroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      ),
-      chipTheme: ChipThemeData(
-        backgroundColor: surface2,
-        selectedColor: AppColors.mint.withValues(alpha: 0.25),
-        side: BorderSide(color: border),
-        labelStyle: TextStyle(color: text, fontSize: 12),
-      ),
-      segmentedButtonTheme: SegmentedButtonThemeData(
-        style: SegmentedButton.styleFrom(
-          backgroundColor: surface,
-          selectedBackgroundColor: surface2,
-          selectedForegroundColor: isDark ? AppColors.mint : AppColors.forest,
-          side: BorderSide(color: border),
-        ),
-      ),
-      snackBarTheme: SnackBarThemeData(
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.deep,
-        contentTextStyle: const TextStyle(color: Colors.white),
-        shape:
-        RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-      listTileTheme: ListTileThemeData(
-        iconColor: muted,
-        textColor: text,
       ),
     );
   }

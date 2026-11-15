@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-
+import '../../config/app_theme.dart';
 import '../../config/supabase_config.dart';
 
 /// TEMPORARY screen. It only proves that the app can reach Supabase.
@@ -57,7 +57,7 @@ class _ConnectionTestScreenState extends State<ConnectionTestScreen> {
   Widget build(BuildContext context) {
     final color = _ok == null
         ? Colors.grey
-        : (_ok! ? const Color(0xFF00A86B) : Colors.red);
+        : (_ok! ? const Color(0xFF00A86B) : AppThemes.current.dangerColor);
     return Scaffold(
       body: Center(
         child: Padding(

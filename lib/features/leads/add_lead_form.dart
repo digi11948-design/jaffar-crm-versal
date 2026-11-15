@@ -1,13 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../config/app_theme.dart'; // <-- NAYA IMPORT
 import '../../core/constants/locations.dart';
 import '../../core/widgets/picker_field.dart';
-import 'form_kit.dart';
+import '../../core/widgets/form_kit.dart';
 
-/// Opens the Add Lead popup. Returns true when a lead was saved.
 Future<bool?> showAddLeadForm(BuildContext context) =>
     showDialog<bool>(context: context, builder: (_) => const _AddLeadForm());
+
+// --- DYNAMIC COLORS ---
+Color get _bgColor => AppThemes.current.bgColor;
+Color get _glassBg => AppThemes.current.glassBg;
+Color get _tealHighlight => AppThemes.current.tealHighlight;
+Color get _textMain => AppThemes.current.textMain;
+Color get _textMuted => AppThemes.current.textMuted;
+Color get _borderColor => AppThemes.current.borderColor;
 
 class _SocialRow {
   _SocialRow(this.platform, {this.custom = false});
@@ -32,7 +40,6 @@ class _AddLeadForm extends StatefulWidget {
 }
 
 class _AddLeadFormState extends State<_AddLeadForm> {
-  // Lead source -> (label, database source). The label is kept in source_detail.
   static const _sources = <String, String>{
     'Website': 'self_generated',
     'Referral': 'self_generated',
@@ -107,31 +114,34 @@ class _AddLeadFormState extends State<_AddLeadForm> {
     final go = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Possible duplicate'),
+        backgroundColor: _glassBg, // <-- THEME COLOR
+        title: Text('Possible duplicate', style: TextStyle(color: _textMain)), // <-- THEME COLOR
         content: SizedBox(
           width: 420,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('A lead with the same phone or email already exists:'),
+              Text('A lead with the same phone or email already exists:', style: TextStyle(color: _textMuted)), // <-- THEME COLOR
               const SizedBox(height: 12),
               for (final d in dups)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 6),
                   child: Text(
-                      '${(d as Map)['lead_code']}  •  ${d['business_name']}  •  ${d['owner_name'] ?? 'Unassigned'}'),
+                      '${(d as Map)['lead_code']}  •  ${d['business_name']}  •  ${d['owner_name'] ?? 'Unassigned'}',
+                      style: TextStyle(color: _textMain)), // <-- THEME COLOR
                 ),
               const SizedBox(height: 8),
-              const Text('Do you still want to save this lead?'),
+              Text('Do you still want to save this lead?', style: TextStyle(color: _textMuted)), // <-- THEME COLOR
             ],
           ),
         ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+              child: Text('Cancel', style: TextStyle(color: _textMuted))), // <-- THEME COLOR
           FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: _tealHighlight, foregroundColor: _bgColor), // <-- THEME COLOR
               onPressed: () => Navigator.pop(ctx, true),
               child: const Text('Save anyway')),
         ],
@@ -169,8 +179,7 @@ class _AddLeadFormState extends State<_AddLeadForm> {
 
       final uid = db.auth.currentUser!.id;
       final person = _name.text.trim();
-      final code =
-          kServiceChoices.firstWhere((s) => s.label == _service).code;
+      final code = kServiceChoices.firstWhere((s) => s.label == _service).code;
       final row = await db
           .from('leads')
           .insert({
@@ -231,13 +240,22 @@ class _AddLeadFormState extends State<_AddLeadForm> {
                 child: _social[i].custom
                     ? TextFormField(
                   controller: _social[i].name,
-                  decoration: const InputDecoration(
-                      isDense: true, hintText: 'Platform'),
+                  style: TextStyle(color: _textMain), // <-- THEME COLOR
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: 'Platform',
+                    hintStyle: TextStyle(color: _textMuted), // <-- THEME COLOR
+                    enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: _borderColor)), // <-- THEME COLOR
+                    focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: _tealHighlight)), // <-- THEME COLOR
+                  ),
                 )
                     : InputDecorator(
-                  decoration: const InputDecoration(isDense: true),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: _borderColor)), // <-- THEME COLOR
+                  ),
                   child: Text(_social[i].platform,
-                      style: const TextStyle(fontSize: 13)),
+                      style: TextStyle(fontSize: 13, color: _textMain)), // <-- THEME COLOR
                 ),
               ),
               const SizedBox(width: 8),
@@ -245,8 +263,14 @@ class _AddLeadFormState extends State<_AddLeadForm> {
                 child: TextFormField(
                   controller: _social[i].link,
                   keyboardType: TextInputType.url,
-                  decoration: const InputDecoration(
-                      isDense: true, hintText: 'https://profile-or-website-url'),
+                  style: TextStyle(color: _textMain), // <-- THEME COLOR
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: 'https://profile-or-website-url',
+                    hintStyle: TextStyle(color: _textMuted), // <-- THEME COLOR
+                    enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: _borderColor)), // <-- THEME COLOR
+                    focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: _tealHighlight)), // <-- THEME COLOR
+                  ),
                 ),
               ),
               if (_social[i].custom)
@@ -263,6 +287,10 @@ class _AddLeadFormState extends State<_AddLeadForm> {
         SizedBox(
           width: double.infinity,
           child: OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: _tealHighlight,
+              side: BorderSide(color: _borderColor),
+            ),
             onPressed: () =>
                 setState(() => _social.add(_SocialRow('', custom: true))),
             child: const Text('+ Add new platform'),
@@ -357,14 +385,14 @@ class _AddLeadFormState extends State<_AddLeadForm> {
                 FDrop<String>(
                     value: _source,
                     items: {for (final k in _sources.keys) k: k},
-                    onChanged: (v) => setState(() => _source = v))),
+                    onChanged: (v) => setState(() => _source = v ?? _source))),
             labeled(
                 context,
                 'Service required',
                 FDrop<String>(
                     value: _service,
                     items: {for (final s in kServiceChoices) s.label: s.label},
-                    onChanged: (v) => setState(() => _service = v))),
+                    onChanged: (v) => setState(() => _service = v ?? _service))),
           ),
           twoCols(
             labeled(
@@ -373,7 +401,7 @@ class _AddLeadFormState extends State<_AddLeadForm> {
                 FDrop<String>(
                     value: _status,
                     items: _statuses,
-                    onChanged: (v) => setState(() => _status = v))),
+                    onChanged: (v) => setState(() => _status = v ?? _status))),
             labeled(
                 context,
                 'Budget (PKR)',

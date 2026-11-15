@@ -1,16 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import '../../core/constants/app_colors.dart';
 import '../../models/profile.dart';
 import '../../providers/auth_providers.dart';
 import 'login_screen.dart';
 import '../../models/user_role.dart';
 import '../admin/admin_home.dart';
-import '../manager/manager_home.dart';
 import '../sales_agent/agent_home.dart';
+import '../manager/manager_home.dart';
 
-/// Decides what to show: Login, a loading spinner, an error, or the app.
 class AuthGate extends ConsumerWidget {
   const AuthGate({super.key});
 
@@ -37,8 +35,10 @@ class AuthGate extends ConsumerWidget {
             onSignOut: () => ref.read(authRepositoryProvider).signOut(),
           );
         }
+
+        // Yahan par ManagerHome call ho raha hai
         if (p.role == UserRole.admin) return AdminHome(profile: p);
-        if (p.role == UserRole.manager) return ManagerHome(profile: p);
+        if (p.role == UserRole.manager) return ManagerHome(profile: p); // Line 43
         if (p.role == UserRole.salesAgent) return AgentHome(profile: p);
         return HomePlaceholder(profile: p);
       },
@@ -106,7 +106,6 @@ class _Problem extends StatelessWidget {
   }
 }
 
-/// TEMPORARY. Step 3 replaces this with the real Admin / Manager / Agent dashboards.
 class HomePlaceholder extends ConsumerWidget {
   const HomePlaceholder({super.key, required this.profile});
   final Profile profile;

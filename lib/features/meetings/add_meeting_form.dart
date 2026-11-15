@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'form_kit.dart';
+import '../../core/widgets/form_kit.dart';
 
-/// Opens the Add Meeting popup. Returns true when a meeting was saved.
 Future<bool?> showAddMeetingForm(BuildContext context) =>
     showDialog<bool>(context: context, builder: (_) => const _AddMeetingForm());
 
@@ -50,8 +49,7 @@ class _AddMeetingFormState extends State<_AddMeetingForm> {
     super.dispose();
   }
 
-  Future<bool> _confirmConflict(
-      DateTime start, DateTime end, String uid) async {
+  Future<bool> _confirmConflict(DateTime start, DateTime end, String uid) async {
     try {
       final dayStart = DateTime(start.year, start.month, start.day);
       final rows = await Supabase.instance.client
@@ -91,7 +89,7 @@ class _AddMeetingFormState extends State<_AddMeetingForm> {
       );
       return go == true;
     } catch (_) {
-      return true; // The check is a helper, do not block saving.
+      return true;
     }
   }
 
@@ -112,8 +110,7 @@ class _AddMeetingFormState extends State<_AddMeetingForm> {
     final uid = db.auth.currentUser!.id;
     try {
       if (_status == 'scheduled' &&
-          !await _confirmConflict(
-              start, end ?? start.add(const Duration(hours: 1)), uid)) {
+          !await _confirmConflict(start, end ?? start.add(const Duration(hours: 1)), uid)) {
         if (mounted) setState(() => _saving = false);
         return;
       }
@@ -184,7 +181,7 @@ class _AddMeetingFormState extends State<_AddMeetingForm> {
           ),
           twoCols(
             labeled(context, 'Start time *',
-                TimeBox(value: _start, onChanged: (t) => setState(() => _start = t))),
+                TimeBox(value: _start, onChanged: (t) => setState(() => _start = t!))),
             labeled(
               context,
               'End time',
@@ -198,7 +195,7 @@ class _AddMeetingFormState extends State<_AddMeetingForm> {
                 FDrop<String>(
                     value: _type,
                     items: _types,
-                    onChanged: (v) => setState(() => _type = v))),
+                    onChanged: (v) => setState(() => _type = v ?? _type))),
             labeled(context, 'Location / meeting link',
                 FText(controller: _where, hint: 'Address or https:// link')),
           ),
@@ -208,7 +205,7 @@ class _AddMeetingFormState extends State<_AddMeetingForm> {
               FDrop<String>(
                   value: _status,
                   items: _statuses,
-                  onChanged: (v) => setState(() => _status = v))),
+                  onChanged: (v) => setState(() => _status = v ?? _status))),
           labeled(context, 'Agenda', FText(controller: _agenda, lines: 3)),
           labeled(context, 'Discussion notes / outcome',
               FText(controller: _notes, lines: 3),

@@ -2,9 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../core/constants/app_colors.dart';
-import '../../core/helpers/format.dart';
-import '../../core/widgets/page_kit.dart';
+import '../../config/app_theme.dart';
+import '../../core/widgets/cyber_background.dart'; // Naya Background
 
 class ProfilePage extends ConsumerStatefulWidget {
   const ProfilePage({super.key});
@@ -88,13 +87,19 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Profile updated successfully')),
+          SnackBar(
+            content: const Text('Profile updated successfully'),
+            backgroundColor: AppThemes.current.successColor,
+          ),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: AppColors.danger),
+          SnackBar(
+              content: Text('Error: $e'),
+              backgroundColor: AppThemes.current.dangerColor
+          ),
         );
       }
     } finally {
@@ -104,14 +109,13 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    // Agent Branding Colors
-    final primaryTeal = isDark ? const Color(0xFF5EEAD4) : const Color(0xFF0F766E);
+    final isDark = AppThemes.current.isDark;
+    final primaryTeal = AppThemes.current.tealHighlight;
+    final textMain = AppThemes.current.textMain;
+    final textMuted = AppThemes.current.textMuted;
 
     if (_isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return Center(child: CircularProgressIndicator(color: primaryTeal));
     }
 
     if (_errorMessage != null) {
@@ -121,11 +125,11 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.error_outline, size: 50, color: AppColors.danger),
+              Icon(Icons.error_outline, size: 50, color: AppThemes.current.dangerColor), // Dynamic Color
               const SizedBox(height: 12),
-              const Text('Could not load profile', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              Text('Could not load profile', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: textMain)),
               const SizedBox(height: 8),
-              Text(_errorMessage!, textAlign: TextAlign.center),
+              Text(_errorMessage!, textAlign: TextAlign.center, style: TextStyle(color: textMuted)),
               const SizedBox(height: 16),
               FilledButton(
                 onPressed: () {
@@ -135,6 +139,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                   });
                   _loadProfile();
                 },
+                style: FilledButton.styleFrom(backgroundColor: primaryTeal),
                 child: const Text('Retry'),
               ),
             ],
@@ -143,134 +148,155 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       );
     }
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 700),
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            // Header
-            Text(
-              'JAFFAR SALES CRM / WORKSPACE',
-              style: TextStyle(fontSize: 11, letterSpacing: 1.4, fontWeight: FontWeight.w700, color: theme.hintColor),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'My Profile',
-              style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800),
-            ),
-            Text(
-              'Manage your personal information and account preferences.',
-              style: TextStyle(color: theme.hintColor),
-            ),
-            const SizedBox(height: 30),
+    // NAYA BACKGROUND WRAPPER
+    return CyberBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent, // Transparent taake background dikhe
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 700),
+            child: ListView(
+              padding: const EdgeInsets.all(20),
+              children: [
+                // Header
+                Text(
+                  'JAFFAR SALES CRM / WORKSPACE',
+                  style: TextStyle(fontSize: 11, letterSpacing: 1.4, fontWeight: FontWeight.w700, color: primaryTeal),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'My Profile',
+                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: textMain),
+                ),
+                Text(
+                  'Manage your personal information and account preferences.',
+                  style: TextStyle(color: textMuted),
+                ),
+                const SizedBox(height: 30),
 
-            // Avatar & Upload Image Section (Bina bara banner ke)
-            Center(
-              child: Column(
-                children: [
-                  Stack(
+                // Avatar & Upload Image Section
+                Center(
+                  child: Column(
                     children: [
-                      CircleAvatar(
-                        radius: 50,
-                        backgroundColor: primaryTeal.withValues(alpha: 0.15),
-                        backgroundImage: _avatarUrl != null && _avatarUrl!.isNotEmpty
-                            ? NetworkImage(_avatarUrl!)
-                            : null,
-                        child: (_avatarUrl == null || _avatarUrl!.isEmpty)
-                            ? Text(
-                          _name.text.isNotEmpty ? _name.text[0].toUpperCase() : 'U',
-                          style: TextStyle(fontSize: 36, fontWeight: FontWeight.bold, color: primaryTeal),
-                        )
-                            : null,
+                      Stack(
+                        children: [
+                          CircleAvatar(
+                            radius: 50,
+                            backgroundColor: primaryTeal.withValues(alpha: 0.15),
+                            backgroundImage: _avatarUrl != null && _avatarUrl!.isNotEmpty
+                                ? NetworkImage(_avatarUrl!)
+                                : null,
+                            child: (_avatarUrl == null || _avatarUrl!.isEmpty)
+                                ? Text(
+                              _name.text.isNotEmpty ? _name.text[0].toUpperCase() : 'U',
+                              style: TextStyle(fontSize: 36, fontWeight: FontWeight.bold, color: primaryTeal),
+                            )
+                                : null,
+                          ),
+                          Positioned(
+                            bottom: 0,
+                            right: 0,
+                            child: CircleAvatar(
+                              radius: 16,
+                              backgroundColor: primaryTeal,
+                              child: Icon(Icons.camera_alt, size: 16, color: AppThemes.current.bgColor),
+                            ),
+                          ),
+                        ],
                       ),
-                      Positioned(
-                        bottom: 0,
-                        right: 0,
-                        child: CircleAvatar(
-                          radius: 16,
-                          backgroundColor: primaryTeal,
-                          child: Icon(Icons.camera_alt, size: 16, color: Colors.white),
-                        ),
+                      const SizedBox(height: 12),
+                      TextButton.icon(
+                        onPressed: () {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Photo upload functionality coming soon!')),
+                          );
+                        },
+                        icon: const Icon(Icons.upload, size: 16),
+                        label: const Text('Upload Photo'),
+                        style: TextButton.styleFrom(foregroundColor: primaryTeal),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  TextButton.icon(
-                    onPressed: () {
-                      // Yahan photo upload ka logic aayega (abhi ke liye snackbar)
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Photo upload functionality coming soon!')),
-                      );
-                    },
-                    icon: const Icon(Icons.upload, size: 16),
-                    label: const Text('Upload Photo'),
-                    style: TextButton.styleFrom(foregroundColor: primaryTeal),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 30),
-
-            // Form Fields Card
-            Card(
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(color: theme.dividerColor),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Personal Information', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface)),
-                    const SizedBox(height: 24),
-
-                    TextField(
-                      controller: _name,
-                      enableInteractiveSelection: true, // Copy fix
-                      decoration: const InputDecoration(labelText: 'Full Name'),
-                    ),
-                    const SizedBox(height: 16),
-
-                    TextField(
-                      controller: _phone,
-                      enableInteractiveSelection: true, // Copy fix
-                      decoration: const InputDecoration(labelText: 'Phone Number'),
-                    ),
-                    const SizedBox(height: 16),
-
-                    TextField(
-                      controller: _city,
-                      enableInteractiveSelection: true, // Copy fix
-                      decoration: const InputDecoration(labelText: 'City'),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Email (Read-only for Agent)
-                    TextField(
-                      controller: TextEditingController(text: _email ?? ''),
-                      enabled: false,
-                      decoration: const InputDecoration(labelText: 'Email Address (Admin managed)'),
-                    ),
-                    const SizedBox(height: 24),
-
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: FilledButton(
-                        style: FilledButton.styleFrom(backgroundColor: primaryTeal),
-                        onPressed: _saving ? null : _save,
-                        child: _saving
-                            ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                            : const Text('Save Changes'),
-                      ),
-                    ),
-                  ],
                 ),
-              ),
+                const SizedBox(height: 30),
+
+                // Form Fields Card
+                Card(
+                  color: AppThemes.current.glassBg, // Dynamic Card Color
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(color: AppThemes.current.borderColor),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Personal Information', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: textMain)),
+                        const SizedBox(height: 24),
+
+                        TextField(
+                          controller: _name,
+                          enableInteractiveSelection: true,
+                          style: TextStyle(color: textMain),
+                          decoration: const InputDecoration(labelText: 'Full Name'),
+                        ),
+                        const SizedBox(height: 16),
+
+                        TextField(
+                          controller: _phone,
+                          enableInteractiveSelection: true,
+                          style: TextStyle(color: textMain),
+                          decoration: const InputDecoration(labelText: 'Phone Number'),
+                        ),
+                        const SizedBox(height: 16),
+
+                        TextField(
+                          controller: _city,
+                          enableInteractiveSelection: true,
+                          style: TextStyle(color: textMain),
+                          decoration: const InputDecoration(labelText: 'City'),
+                        ),
+                        const SizedBox(height: 16),
+
+                        // Email (Read-only for Agent)
+                        InputDecorator(
+                          decoration: InputDecoration(
+                            labelText: 'Email Address (Admin managed)',
+                            labelStyle: TextStyle(color: textMuted),
+                            enabledBorder: UnderlineInputBorder(
+                              borderSide: BorderSide(color: AppThemes.current.borderColor),
+                            ),
+                          ),
+                          child: Text(
+                            _email ?? 'No email',
+                            style: TextStyle(color: textMuted, fontSize: 16),
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: FilledButton(
+                            style: FilledButton.styleFrom(backgroundColor: primaryTeal),
+                            onPressed: _saving ? null : _save,
+                            child: _saving
+                                ? SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(strokeWidth: 2, color: AppThemes.current.bgColor)
+                            )
+                                : const Text('Save Changes'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

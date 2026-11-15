@@ -1,8 +1,7 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-// Leads imports
 import '../leads/add_lead_screen.dart';
 import 'approvals_page.dart';
 import 'my_team_page.dart';
@@ -10,46 +9,40 @@ import 'team_leads_page.dart';
 import 'sales_documents_page.dart';
 import 'meetings_tasks_page.dart';
 import 'reports_page.dart';
-import 'notifications_page.dart';
-import 'my_profile_page.dart';
+import '../shared/notifications_page.dart';
+import '../shared/profile_page.dart';
+import '../../config/app_theme.dart';
+import '../../core/widgets/cyber_background.dart';
+import '../../providers/lead_provider.dart';
 
-// Naya Theme Import (Path apne project ke hisaab se check karein)
-import '../../app_theme.dart';
-
-class ManagerHome extends StatefulWidget {
+class ManagerHome extends ConsumerStatefulWidget {
   final dynamic profile;
 
   const ManagerHome({Key? key, this.profile}) : super(key: key);
 
   @override
-  State<ManagerHome> createState() => _ManagerHomeState();
+  ConsumerState<ManagerHome> createState() => _ManagerHomeState();
 }
 
-class _ManagerHomeState extends State<ManagerHome> with TickerProviderStateMixin {
-  late AnimationController _bgAnimationController;
-
+class _ManagerHomeState extends ConsumerState<ManagerHome> {
   String _activePage = 'Dashboard';
   int _activeTabIndex = 0;
+  String? _pendingLeadId;
 
-  double _mouseX = 0;
-  double _mouseY = 0;
-
-  // Active Theme check karne ke liye
   ThemeModel get theme => AppThemes.current;
 
-  @override
-  void initState() {
-    super.initState();
-    _bgAnimationController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 30),
-    )..repeat();
-  }
-
-  @override
-  void dispose() {
-    _bgAnimationController.dispose();
-    super.dispose();
+  // --- NAYA: Time based Greeting Function ---
+  String _getGreeting() {
+    final hour = DateTime.now().hour;
+    if (hour >= 5 && hour < 12) {
+      return 'Good Morning';
+    } else if (hour >= 12 && hour < 17) {
+      return 'Good Afternoon';
+    } else if (hour >= 17 && hour < 21) {
+      return 'Good Evening';
+    } else {
+      return 'Good Night';
+    }
   }
 
   void _showSnackBar(String message, {bool isError = false}) {
@@ -61,7 +54,7 @@ class _ManagerHomeState extends State<ManagerHome> with TickerProviderStateMixin
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8),
           side: BorderSide(
-            color: isError ? Colors.redAccent : theme.tealHighlight,
+            color: isError ? AppThemes.current.dangerColorAccent : theme.tealHighlight,
             width: 0.8,
           ),
         ),
@@ -69,7 +62,7 @@ class _ManagerHomeState extends State<ManagerHome> with TickerProviderStateMixin
           children: [
             Icon(
               isError ? Icons.error_outline : Icons.info_outline,
-              color: isError ? Colors.redAccent : theme.tealHighlight,
+              color: isError ? AppThemes.current.dangerColorAccent : theme.tealHighlight,
               size: 18,
             ),
             const SizedBox(width: 8),
@@ -110,59 +103,37 @@ class _ManagerHomeState extends State<ManagerHome> with TickerProviderStateMixin
   Widget build(BuildContext context) {
     final bool isDesktop = MediaQuery.of(context).size.width >= 900;
 
-    return Scaffold(
-      backgroundColor: theme.bgColor,
-      body: MouseRegion(
-        onHover: (event) {
-          setState(() {
-            _mouseX = (event.position.dx - MediaQuery.of(context).size.width / 2) * 0.001;
-            _mouseY = (event.position.dy - MediaQuery.of(context).size.height / 2) * 0.001;
-          });
-        },
-        child: Stack(
+    // Live Pending Leads Count
+    final leadsAsync = ref.watch(leadsStreamProvider);
+    int pendingCount = 0;
+    leadsAsync.whenData((leads) {
+      pendingCount = leads.where((l) => l['approval_status'] == 'pending').length;
+    });
+
+    return CyberBackground(
+      child: Scaffold(
+        backgroundColor: theme.bgColor,
+        body: Column(
           children: [
-            // Background animation sirf dark themes ke liye
-            if (theme.isDark)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: AnimatedBuilder(
-                    animation: _bgAnimationController,
-                    builder: (context, child) {
-                      return CustomPaint(
-                        painter: _CyberBackgroundPainter(
-                          animationValue: _bgAnimationController.value,
-                          mouseX: _mouseX,
-                          mouseY: _mouseY,
-                        ),
-                      );
-                    },
+            _buildTopHeader(isDesktop, pendingCount),
+            Expanded(
+              child: Row(
+                children: [
+                  if (isDesktop) _buildSidebar(pendingCount),
+                  Expanded(
+                    child: _getPageContent(isDesktop, pendingCount),
                   ),
-                ),
+                ],
               ),
-            Column(
-              children: [
-                _buildTopHeader(isDesktop),
-                Expanded(
-                  child: Row(
-                    children: [
-                      if (isDesktop) _buildSidebar(),
-                      Expanded(
-                        // Yahan saare pages ko call kiya gaya hai
-                        child: _getPageContent(isDesktop),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
             ),
           ],
         ),
+        drawer: isDesktop ? null : Drawer(child: _buildSidebar(pendingCount)),
       ),
-      drawer: isDesktop ? null : Drawer(child: _buildSidebar()),
     );
   }
 
-  Widget _buildTopHeader(bool isDesktop) {
+  Widget _buildTopHeader(bool isDesktop, int pendingCount) {
     return Container(
       height: 64,
       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -211,23 +182,30 @@ class _ManagerHomeState extends State<ManagerHome> with TickerProviderStateMixin
               ),
             ),
           const SizedBox(width: 16),
+
+          // Notification Bell Live Badge
           Stack(
             children: [
               IconButton(
                 icon: Icon(Icons.notifications_outlined, color: theme.tealHighlight),
-                onPressed: () => setState(() => _activePage = 'Notifications'),
+                onPressed: () => setState(() {
+                  _activePage = 'Notifications';
+                  _pendingLeadId = null;
+                }),
               ),
-              Positioned(
-                right: 8,
-                top: 8,
-                child: Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(color: theme.goldLight, shape: BoxShape.circle),
-                  child: Text('5', style: TextStyle(color: theme.bgColor, fontSize: 10, fontWeight: FontWeight.w800)),
+              if (pendingCount > 0)
+                Positioned(
+                  right: 8,
+                  top: 8,
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(color: theme.goldLight, shape: BoxShape.circle),
+                    child: Text('$pendingCount', style: TextStyle(color: theme.bgColor, fontSize: 10, fontWeight: FontWeight.w800)),
+                  ),
                 ),
-              ),
             ],
           ),
+
           const SizedBox(width: 12),
           Row(
             children: [
@@ -254,10 +232,10 @@ class _ManagerHomeState extends State<ManagerHome> with TickerProviderStateMixin
     );
   }
 
-  Widget _buildSidebar() {
+  Widget _buildSidebar(int pendingCount) {
     final items = [
       {'title': 'Dashboard', 'icon': Icons.grid_view_rounded},
-      {'title': 'Approvals', 'icon': Icons.verified_outlined, 'badge': '5'},
+      {'title': 'Approvals', 'icon': Icons.verified_outlined, 'badge': pendingCount > 0 ? pendingCount.toString() : null},
       {'title': 'My Team', 'icon': Icons.people_outline},
       {'title': 'Leads', 'icon': Icons.person_add_alt_1_outlined},
       {'title': 'Sales & Documents', 'icon': Icons.description_outlined},
@@ -280,7 +258,10 @@ class _ManagerHomeState extends State<ManagerHome> with TickerProviderStateMixin
                 final item = items[index];
                 final isActive = _activePage == item['title'];
                 return InkWell(
-                  onTap: () => setState(() => _activePage = item['title'] as String),
+                  onTap: () => setState(() {
+                    _activePage = item['title'] as String;
+                    _pendingLeadId = null;
+                  }),
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                     decoration: BoxDecoration(
@@ -301,11 +282,11 @@ class _ManagerHomeState extends State<ManagerHome> with TickerProviderStateMixin
                             ),
                           ),
                         ),
-                        if (item.containsKey('badge'))
+                        if (item['badge'] != null)
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(color: Colors.redAccent, borderRadius: BorderRadius.circular(10)),
-                            child: Text(item['badge'] as String, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white)),
+                            decoration: BoxDecoration(color: AppThemes.current.dangerColorAccent, borderRadius: BorderRadius.circular(10)),
+                            child: Text(item['badge'] as String, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppThemes.current.textMain)),
                           ),
                       ],
                     ),
@@ -314,8 +295,6 @@ class _ManagerHomeState extends State<ManagerHome> with TickerProviderStateMixin
               },
             ),
           ),
-
-          // --- THEME SELECTOR DROPDOWN ---
           Container(
             padding: const EdgeInsets.all(12),
             margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -366,7 +345,6 @@ class _ManagerHomeState extends State<ManagerHome> with TickerProviderStateMixin
               ],
             ),
           ),
-
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
             child: InkWell(
@@ -375,15 +353,15 @@ class _ManagerHomeState extends State<ManagerHome> with TickerProviderStateMixin
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(
-                  color: Colors.redAccent.withOpacity(0.1),
+                  color: AppThemes.current.dangerColorAccent.withOpacity(0.1),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.redAccent.withOpacity(0.3)),
+                  border: Border.all(color: AppThemes.current.dangerColorAccent.withOpacity(0.3)),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
-                    Icon(Icons.logout, size: 18, color: Colors.redAccent),
-                    SizedBox(width: 10),
-                    Text('Logout', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.redAccent)),
+                    Icon(Icons.logout, size: 18, color: AppThemes.current.dangerColorAccent),
+                    const SizedBox(width: 10),
+                    Text('Logout', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppThemes.current.dangerColorAccent)),
                   ],
                 ),
               ),
@@ -394,7 +372,7 @@ class _ManagerHomeState extends State<ManagerHome> with TickerProviderStateMixin
     );
   }
 
-  Widget _getPageContent(bool isDesktop) {
+  Widget _getPageContent(bool isDesktop, int pendingCount) {
     switch (_activePage) {
       case 'Dashboard':
         return SingleChildScrollView(
@@ -407,7 +385,7 @@ class _ManagerHomeState extends State<ManagerHome> with TickerProviderStateMixin
               _buildTabsHeader(),
               const SizedBox(height: 20),
               if (_activeTabIndex == 0) ...[
-                _buildKpiGrid(context),
+                _buildKpiGrid(context, pendingCount),
                 const SizedBox(height: 20),
                 _buildChartsSection(context, isDesktop),
                 const SizedBox(height: 20),
@@ -420,51 +398,57 @@ class _ManagerHomeState extends State<ManagerHome> with TickerProviderStateMixin
         );
       case 'Approvals': return const ApprovalsPage();
       case 'My Team': return const MyTeamPage();
-      case 'Leads': return const TeamLeadsPage();
+      case 'Leads':
+        return TeamLeadsPage(initialLeadId: _pendingLeadId);
       case 'Sales & Documents': return const SalesDocumentsPage();
       case 'Meetings & Tasks': return const MeetingsTasksPage();
       case 'Reports': return const ReportsPage();
-      case 'Notifications': return const NotificationsPage();
-      case 'My Profile': return const MyProfilePage();
+      case 'Notifications':
+        return NotificationsPage(
+          onNavigate: (String pageName, String? id) {
+            setState(() {
+              _activePage = pageName;
+              _pendingLeadId = id;
+            });
+          },
+        );
+      case 'My Profile': return const ProfilePage();
       default: return Center(child: Text('Page not found', style: TextStyle(color: theme.textMain)));
     }
   }
 
-  // --- DASHBOARD COMPONENTS ---
-
   Widget _buildHeroBanner() {
-    return _TiltCard(
-      child: _buildGlassCard(
-        height: 100,
-        border: Border(left: BorderSide(color: theme.tealHighlight, width: 4)),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text('Good day, Alfa', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: theme.textMain)),
-                  const SizedBox(height: 4),
-                  Text('Real-time cybernetic sales metrics and telemetry console.', style: TextStyle(fontSize: 13, color: theme.textMuted)),
-                ],
-              ),
+    return _buildGlassCard(
+      height: 100,
+      border: Border(left: BorderSide(color: theme.tealHighlight, width: 4)),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                // YAHAN NAYA GREETING LAGA HAI
+                Text('${_getGreeting()}, Alfa', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: theme.textMain)),
+                const SizedBox(height: 4),
+                Text('Real-time cybernetic sales metrics and telemetry console.', style: TextStyle(fontSize: 13, color: theme.textMuted)),
+              ],
             ),
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: theme.tealHighlight,
-                foregroundColor: theme.bgColor,
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                elevation: 6,
-              ),
-              onPressed: _openAddLeadScreen,
-              icon: const Icon(Icons.add, size: 18),
-              label: const Text('Add Lead', style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: theme.tealHighlight,
+              foregroundColor: theme.bgColor,
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              elevation: 0,
             ),
-          ],
-        ),
+            onPressed: _openAddLeadScreen,
+            icon: const Icon(Icons.add, size: 18),
+            label: const Text('Add Lead', style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ],
       ),
     );
   }
@@ -494,12 +478,12 @@ class _ManagerHomeState extends State<ManagerHome> with TickerProviderStateMixin
     );
   }
 
-  Widget _buildKpiGrid(BuildContext context) {
+  Widget _buildKpiGrid(BuildContext context, int pendingCount) {
     final cards = [
       _buildKpiCard('Team Revenue', 'Rs. 4.85M', '↑ 14.2% vs last cycle', theme.goldLight),
       _buildKpiCard('Deals Won', '38', 'Target: 45 deals', theme.tealHighlight),
-      _buildKpiCard('Active Agents', '3', 'Beta, Gamma synchronized', const Color(0xFF06B6D4)),
-      _buildKpiCard('Pending Approvals', '5', 'Needs authorization', Colors.redAccent, isAlert: true),
+      _buildKpiCard('Active Agents', '3', 'Beta, Gamma synchronized', theme.successColor),
+      _buildKpiCard('Pending Approvals', '$pendingCount', 'Needs authorization', AppThemes.current.dangerColorAccent, isAlert: pendingCount > 0),
     ];
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -525,20 +509,20 @@ class _ManagerHomeState extends State<ManagerHome> with TickerProviderStateMixin
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(title.toUpperCase(), style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: theme.textMuted)),
-                if (isAlert) Container(width: 8, height: 8, decoration: const BoxDecoration(color: Colors.redAccent, shape: BoxShape.circle)),
+                if (isAlert) Container(width: 8, height: 8, decoration: BoxDecoration(color: AppThemes.current.dangerColorAccent, shape: BoxShape.circle)),
               ],
             ),
             const SizedBox(height: 6),
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
-              child: Text(value, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: isAlert ? Colors.redAccent : (borderColor == theme.goldLight ? theme.goldLight : theme.textMain))),
+              child: Text(value, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: isAlert ? AppThemes.current.dangerColorAccent : (borderColor == theme.goldLight ? theme.goldLight : theme.textMain))),
             ),
             const SizedBox(height: 4),
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
-              child: Text(subtitle, style: TextStyle(fontSize: 11, color: isAlert ? Colors.redAccent : theme.tealHighlight, fontWeight: FontWeight.w500)),
+              child: Text(subtitle, style: TextStyle(fontSize: 11, color: isAlert ? AppThemes.current.dangerColorAccent : theme.tealHighlight, fontWeight: FontWeight.w500)),
             ),
           ],
         ),
@@ -633,7 +617,7 @@ class _ManagerHomeState extends State<ManagerHome> with TickerProviderStateMixin
             const SizedBox(width: 16),
             Expanded(child: _TiltCard(child: _buildKpiCard('Avg Deal Size', 'Rs. 125K', '↑ 8.1% vs last month', theme.goldLight))),
             const SizedBox(width: 16),
-            Expanded(child: _TiltCard(child: _buildKpiCard('Team Efficiency', '88%', 'Top 10% in company', const Color(0xFF06B6D4)))),
+            Expanded(child: _TiltCard(child: _buildKpiCard('Team Efficiency', '88%', 'Top 10% in company', theme.successColor))),
           ],
         ),
         const SizedBox(height: 20),
@@ -659,7 +643,7 @@ class _ManagerHomeState extends State<ManagerHome> with TickerProviderStateMixin
     final team = [
       {'name': 'Agent Beta', 'deals': '18 Deals', 'revenue': 'Rs. 1.85M', 'score': 0.95, 'color': theme.tealHighlight},
       {'name': 'Agent Gamma', 'deals': '12 Deals', 'revenue': 'Rs. 1.20M', 'score': 0.75, 'color': theme.goldLight},
-      {'name': 'Agent Delta', 'deals': '8 Deals', 'revenue': 'Rs. 0.80M', 'score': 0.55, 'color': const Color(0xFF06B6D4)},
+      {'name': 'Agent Delta', 'deals': '8 Deals', 'revenue': 'Rs. 0.80M', 'score': 0.55, 'color': theme.successColor},
     ];
     return _buildGlassCard(
       child: Column(
@@ -722,9 +706,9 @@ class _ManagerHomeState extends State<ManagerHome> with TickerProviderStateMixin
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               _buildFunnelBar('New\n(450)', 1.0, theme.tealHighlight),
-              _buildFunnelBar('Contacted\n(320)', 0.7, const Color(0xFF06B6D4)),
+              _buildFunnelBar('Contacted\n(320)', 0.7, theme.successColor),
               _buildFunnelBar('Meeting\n(150)', 0.35, theme.goldLight),
-              _buildFunnelBar('Won\n(38)', 0.1, Colors.greenAccent),
+              _buildFunnelBar('Won\n(38)', 0.1, AppThemes.current.successColorAccent),
             ],
           ),
         ],
@@ -759,7 +743,7 @@ class _ManagerHomeState extends State<ManagerHome> with TickerProviderStateMixin
     final activities = [
       {'initial': 'B', 'color': theme.tealHighlight, 'agent': 'Agent Beta', 'action': 'logged high-priority lead', 'target': '"Apex Logistics"', 'time': '10 mins ago'},
       {'initial': 'G', 'color': theme.goldLight, 'agent': 'Agent Gamma', 'action': 'updated meeting parameters for', 'target': '"Pizza House & Café"', 'time': '45 mins ago'},
-      {'initial': 'B', 'color': const Color(0xFF06B6D4), 'agent': 'Agent Beta', 'action': 'requested lead transfer for', 'target': '"Solar Energy Solutions"', 'time': '2 hours ago'},
+      {'initial': 'B', 'color': theme.successColor, 'agent': 'Agent Beta', 'action': 'requested lead transfer for', 'target': '"Solar Energy Solutions"', 'time': '2 hours ago'},
     ];
     return _TiltCard(
       child: _buildGlassCard(
@@ -822,7 +806,7 @@ class _ManagerHomeState extends State<ManagerHome> with TickerProviderStateMixin
         borderRadius: BorderRadius.circular(12),
         border: border ?? Border.all(color: theme.borderColor),
         boxShadow: [
-          BoxShadow(color: theme.isDark ? theme.tealHighlight.withOpacity(0.05) : Colors.black.withOpacity(0.05), blurRadius: 16, spreadRadius: 2),
+          BoxShadow(color: theme.isDark ? theme.tealHighlight.withOpacity(0.05) : AppThemes.current.textMain.withOpacity(0.05), blurRadius: 16, spreadRadius: 2),
         ],
       ),
       child: child,
@@ -830,7 +814,6 @@ class _ManagerHomeState extends State<ManagerHome> with TickerProviderStateMixin
   }
 }
 
-// --- Reusable 3D Tilt Widget ---
 class _TiltCard extends StatefulWidget {
   final Widget child;
   const _TiltCard({required this.child});
@@ -874,48 +857,6 @@ class _TiltCardState extends State<_TiltCard> {
   }
 }
 
-// --- Optimized 3D Cyber Background ---
-class _CyberBackgroundPainter extends CustomPainter {
-  final double animationValue;
-  final double mouseX;
-  final double mouseY;
-
-  _CyberBackgroundPainter({required this.animationValue, required this.mouseX, required this.mouseY});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width * 0.5 + mouseX * 50, size.height * 0.4 + mouseY * 50);
-    final radius = size.width * 0.25;
-
-    final wireframePaint = Paint()
-      ..color = const Color(0xFF14B8A6).withOpacity(0.08)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0;
-
-    final particlePaint = Paint()
-      ..color = const Color(0xFFF2C14E).withOpacity(0.3)
-      ..style = PaintingStyle.fill;
-
-    for (int i = 1; i <= 5; i++) {
-      final ringRadius = (radius / 5) * i;
-      canvas.drawCircle(center, ringRadius, wireframePaint);
-    }
-
-    const particleCount = 40;
-    for (int i = 0; i < particleCount; i++) {
-      final angle = (i / particleCount) * 2 * math.pi + (animationValue * 2 * math.pi);
-      final r = radius + math.sin(angle * 3) * 15;
-      final dx = center.dx + r * math.cos(angle);
-      final dy = center.dy + r * math.sin(angle);
-      canvas.drawCircle(Offset(dx, dy), 1.8, particlePaint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _CyberBackgroundPainter oldDelegate) => true;
-}
-
-// --- Revenue Bar Chart ---
 class _RevenueBarChartPainter extends CustomPainter {
   final bool isDark;
   final Color tealColor;

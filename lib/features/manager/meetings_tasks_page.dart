@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'add_meeting_screen.dart'; // Add Meeting Screen ka import
 
-// Theme import (Path check kar lein)
-import '../../app_theme.dart';
+// Theme import
+import '../../config/app_theme.dart';
 
 // --- DYNAMIC COLORS ---
 Color get _bgColor => AppThemes.current.bgColor;
@@ -40,26 +40,24 @@ class _MeetingsTasksPageState extends State<MeetingsTasksPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _bgColor,
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1200),
-          child: ListView(
-            padding: const EdgeInsets.all(24),
-            children: [
-              _buildHeader(),
-              const SizedBox(height: 24),
-              _buildTabsAndToggle(),
-              const SizedBox(height: 20),
+    // Scaffold hata diya hai taake background theme ke sath match kare
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1200),
+        child: ListView(
+          padding: const EdgeInsets.all(24),
+          children: [
+            _buildHeader(),
+            const SizedBox(height: 24),
+            _buildTabsAndToggle(),
+            const SizedBox(height: 20),
 
-              // Content Logic
-              if (_activeTab == 0)
-                (_isCardView ? _buildMeetingsCardView() : _buildMeetingsListView())
-              else
-                _tasksTable(),
-            ],
-          ),
+            // Content Logic
+            if (_activeTab == 0)
+              (_isCardView ? _buildMeetingsCardView() : _buildMeetingsListView())
+            else
+              _tasksTable(),
+          ],
         ),
       ),
     );
@@ -204,14 +202,15 @@ class _MeetingsTasksPageState extends State<MeetingsTasksPage> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Icon(Icons.videocam, color: isCompleted ? Colors.greenAccent : _tealHighlight, size: 24),
+                    Icon(Icons.videocam, color: isCompleted ? AppThemes.current.successColorAccent : _tealHighlight, size: 24),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
-                        color: (isCompleted ? Colors.greenAccent : Colors.blueAccent).withValues(alpha: 0.1),
+                        // Colors.blueAccent ko _tealHighlight se replace kiya hai
+                        color: (isCompleted ? AppThemes.current.successColorAccent : _tealHighlight).withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: Text(m['status'], style: TextStyle(color: isCompleted ? Colors.greenAccent : Colors.blueAccent, fontSize: 10, fontWeight: FontWeight.bold)),
+                      child: Text(m['status'], style: TextStyle(color: isCompleted ? AppThemes.current.successColorAccent : _tealHighlight, fontSize: 10, fontWeight: FontWeight.bold)),
                     ),
                   ],
                 ),
@@ -246,17 +245,17 @@ class _MeetingsTasksPageState extends State<MeetingsTasksPage> {
           decoration: BoxDecoration(
             color: _glassBg,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: isCompleted ? Colors.greenAccent : _tealHighlight, width: 1.5),
+            border: Border.all(color: isCompleted ? AppThemes.current.successColorAccent : _tealHighlight, width: 1.5),
             boxShadow: [
               BoxShadow(
-                color: (isCompleted ? Colors.greenAccent : _tealHighlight).withValues(alpha: 0.1),
+                color: (isCompleted ? AppThemes.current.successColorAccent : _tealHighlight).withValues(alpha: 0.1),
                 blurRadius: 10,
               )
             ],
           ),
           child: Row(
             children: [
-              Icon(Icons.videocam, color: isCompleted ? Colors.greenAccent : _tealHighlight, size: 30),
+              Icon(Icons.videocam, color: isCompleted ? AppThemes.current.successColorAccent : _tealHighlight, size: 30),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(
@@ -273,7 +272,8 @@ class _MeetingsTasksPageState extends State<MeetingsTasksPage> {
                 children: [
                   Text(m['time'], style: TextStyle(fontWeight: FontWeight.bold, color: _textMain, fontSize: 13)),
                   const SizedBox(height: 4),
-                  Text(m['status'], style: TextStyle(color: isCompleted ? Colors.greenAccent : Colors.blueAccent, fontSize: 12, fontWeight: FontWeight.bold)),
+                  // Colors.blueAccent ko _tealHighlight se replace kiya hai
+                  Text(m['status'], style: TextStyle(color: isCompleted ? AppThemes.current.successColorAccent : _tealHighlight, fontSize: 12, fontWeight: FontWeight.bold)),
                 ],
               ),
             ],
@@ -309,7 +309,8 @@ class _MeetingsTasksPageState extends State<MeetingsTasksPage> {
               children: [
                 Expanded(flex: 4, child: Text(t['title'], style: TextStyle(fontWeight: FontWeight.bold, color: _textMain, fontSize: 13))),
                 Expanded(flex: 3, child: Text(t['assignedTo'], style: TextStyle(color: _textMuted, fontSize: 13))),
-                Expanded(flex: 2, child: Text(t['priority'], style: TextStyle(color: t['priority'] == 'High' ? Colors.redAccent : Colors.orangeAccent, fontSize: 12, fontWeight: FontWeight.bold))),
+                // Colors.orangeAccent ko _goldLight se replace kiya hai
+                Expanded(flex: 2, child: Text(t['priority'], style: TextStyle(color: t['priority'] == 'High' ? AppThemes.current.dangerColorAccent : _goldLight, fontSize: 12, fontWeight: FontWeight.bold))),
                 Expanded(flex: 2, child: Text(t['due'], style: TextStyle(color: _textMuted, fontSize: 12))),
               ],
             ),
