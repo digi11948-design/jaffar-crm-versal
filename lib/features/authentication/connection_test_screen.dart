@@ -4,7 +4,6 @@ import '../../config/app_theme.dart';
 import '../../config/supabase_config.dart';
 
 /// TEMPORARY screen. It only proves that the app can reach Supabase.
-/// It will be replaced by the real Login screen in the next step.
 class ConnectionTestScreen extends StatefulWidget {
   const ConnectionTestScreen({super.key});
 
@@ -55,10 +54,13 @@ class _ConnectionTestScreenState extends State<ConnectionTestScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final themeModel = AppThemes.current;
     final color = _ok == null
-        ? Colors.grey
-        : (_ok! ? const Color(0xFF00A86B) : AppThemes.current.dangerColor);
+        ? themeModel.textMuted
+        : (_ok! ? themeModel.successColor : themeModel.dangerColorAccent);
+
     return Scaffold(
+      backgroundColor: themeModel.bgColor,
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -73,11 +75,13 @@ class _ConnectionTestScreenState extends State<ConnectionTestScreen> {
                 color: color,
               ),
               const SizedBox(height: 16),
-              const Text('Jaffar CRM',
-                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+              Text('Jaffar CRM', style: themeModel.textTheme.headlineMedium?.copyWith(color: themeModel.textMain)),
               const SizedBox(height: 12),
-              Text(_message,
-                  textAlign: TextAlign.center, style: TextStyle(color: color)),
+              Text(
+                _message,
+                textAlign: TextAlign.center,
+                style: themeModel.textTheme.bodyMedium?.copyWith(color: color, fontWeight: FontWeight.w500),
+              ),
             ],
           ),
         ),

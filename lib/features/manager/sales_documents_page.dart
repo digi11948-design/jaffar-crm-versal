@@ -1,17 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-// Theme import
 import '../../config/app_theme.dart';
-
-// --- DYNAMIC COLORS ---
-Color get _bgColor => AppThemes.current.bgColor;
-Color get _glassBg => AppThemes.current.glassBg;
-Color get _tealHighlight => AppThemes.current.tealHighlight;
-Color get _goldLight => AppThemes.current.goldLight;
-Color get _textMain => AppThemes.current.textMain;
-Color get _textMuted => AppThemes.current.textMuted;
-Color get _borderColor => AppThemes.current.borderColor;
+import '../../providers/lead_provider.dart';
+import '../../providers/theme_provider.dart';
 
 class SalesDocumentsPage extends ConsumerStatefulWidget {
   const SalesDocumentsPage({super.key});
@@ -23,67 +15,116 @@ class SalesDocumentsPage extends ConsumerStatefulWidget {
 class _SalesDocumentsPageState extends ConsumerState<SalesDocumentsPage> {
   int _activeTab = 0; // 0 = Sales, 1 = Documents
 
-  // --- MOCK DATA ---
-  final List<Map<String, dynamic>> _recentSales = [
-    {'client': 'Zenith Corp', 'agent': 'Beta Agent', 'amount': 'Rs. 450,000', 'date': 'Today, 10:30 AM', 'status': 'Paid'},
-    {'client': 'Al-Madina Traders', 'agent': 'Delta Agent', 'amount': 'Rs. 120,000', 'date': 'Yesterday', 'status': 'Pending'},
-    {'client': 'Faisalabad Solar Hub', 'agent': 'Gamma Agent', 'amount': 'Rs. 850,000', 'date': '12 Nov 2026', 'status': 'Paid'},
-    {'client': 'TechNova Solutions', 'agent': 'Beta Agent', 'amount': 'Rs. 300,000', 'date': '10 Nov 2026', 'status': 'Paid'},
-  ];
-
-  // Color hardcodes hata kar dynamic themes laga diye hain
-  final List<Map<String, dynamic>> _documents = [
-    {'name': 'Quotation_Zenith.pdf', 'type': 'Quotation', 'size': '2.4 MB', 'date': 'Today', 'icon': Icons.request_quote},
-    {'name': 'Contract_AlMadina.docx', 'type': 'Contract', 'size': '1.1 MB', 'date': 'Yesterday', 'icon': Icons.description},
-    {'name': 'Invoice_450k_Nov.pdf', 'type': 'Invoice', 'size': '0.8 MB', 'date': '12 Nov 2026', 'icon': Icons.receipt_long},
-    {'name': 'Proposal_Faisalabad.pptx', 'type': 'Proposal', 'size': '5.2 MB', 'date': '10 Nov 2026', 'icon': Icons.slideshow},
-  ];
+  // Har build par current theme se hi colors lete hain.
+  ThemeModel get theme => AppThemes.current;
 
   @override
   Widget build(BuildContext context) {
-    // Scaffold, Stack aur animation hata di hai kyunke ManagerHome background handle kar raha hai
+    // Theme badalne par yeh page rebuild hoga.
+    ref.watch(themeModeProvider);
+
+    final leadsAsync = ref.watch(leadsStreamProvider);
+    final agentsAsync = ref.watch(agentsStreamProvider);
+    final docsAsync = ref.watch(documentsStreamProvider);
+
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1200),
-        child: ListView(
-          padding: const EdgeInsets.all(24),
-          children: [
-            _buildHeader(),
-            const SizedBox(height: 24),
-            _buildStatsGrid(),
-            const SizedBox(height: 24),
-            _buildTabs(),
-            const SizedBox(height: 20),
-            if (_activeTab == 0) _buildSalesTable(),
-            if (_activeTab == 1) _buildDocumentsGrid(),
-          ],
+        child: leadsAsync.when(
+          loading: () => Center(child: CircularProgressIndicator(color: theme.tealHighlight)),
+          error: (e, _) => Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text('Error: $e', style: theme.textTheme.bodyLarge, textAlign: TextAlign.center),
+            ),
+          ),
+          data: (allLeads) {
+            // 1. Won leads (recent sales)
+            final wonLeads = allLeads
+                .where((l) => l['status']?.toString().toLowerCase() == 'won')
+                .toList();
+
+            // 2. Owner names
+            final Map<String, String> agentNames = {};
+            for (final a in (agentsAsync.valueOrNull ?? const [])) {
+              agentNames[a['id'].toString()] = a['full_name']?.toString() ?? 'Unknown';
+            }
+
+            // 3. Stats
+            double totalRevenue = 0.0;
+            for (final l in wonLeads) {
+              final budget = l['budget_pkr'];
+              if (budget != null) {
+                totalRevenue += (budget is num)
+                    ? budget.toDouble()
+                    : (double.tryParse(budget.toString()) ?? 0.0);
+              }
+            }
+            final String revenueStr = totalRevenue >= 1000000
+                ? 'Rs. ${(totalRevenue / 1000000).toStringAsFixed(2)}M'
+                : 'Rs. ${(totalRevenue / 1000).toStringAsFixed(1)}K';
+
+            final docsList = docsAsync.valueOrNull ?? const [];
+
+            return ListView(
+              padding: const EdgeInsets.all(24),
+              children: [
+                _buildHeader(),
+                const SizedBox(height: 24),
+                _buildStatsGrid(wonLeads.length, revenueStr, docsList.length),
+                const SizedBox(height: 24),
+                _buildTabs(),
+                const SizedBox(height: 20),
+                if (_activeTab == 0) _buildSalesTable(wonLeads, agentNames),
+                if (_activeTab == 1) _buildDocumentsGrid(docsList),
+              ],
+            );
+          },
         ),
       ),
     );
   }
 
+  // ---------------------------------------------------------------------------
+  // HEADER (Dashboard hero banner jaisa)
+  // ---------------------------------------------------------------------------
   Widget _buildHeader() {
-    return _GlassCard(
+    return Container(
       padding: const EdgeInsets.all(24),
-      leftBorderColor: _tealHighlight,
+      decoration: BoxDecoration(
+        gradient: theme.blueGrad,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(color: theme.tealHighlight.withValues(alpha: 0.3), blurRadius: 12, offset: const Offset(0, 6)),
+        ],
+      ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Sales & Documents', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: _textMain)),
-              const SizedBox(height: 4),
-              Text('Track your team\'s revenue, closed deals, and shared files.', style: TextStyle(color: _textMuted)),
-            ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Sales & Documents',
+                  style: theme.textTheme.headlineMedium?.copyWith(color: Colors.white),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Track your team\'s revenue, closed deals, and shared files.',
+                  style: theme.textTheme.bodyMedium?.copyWith(color: Colors.white70),
+                ),
+              ],
+            ),
           ),
+          const SizedBox(width: 16),
           ElevatedButton.icon(
             onPressed: () {},
             icon: const Icon(Icons.upload_file, size: 18),
-            label: const Text('Upload Document'),
+            label: const Text('Upload Document', style: TextStyle(fontWeight: FontWeight.bold)),
             style: ElevatedButton.styleFrom(
-              backgroundColor: _tealHighlight,
-              foregroundColor: _bgColor,
+              backgroundColor: Colors.white.withValues(alpha: 0.2),
+              foregroundColor: Colors.white,
+              elevation: 0,
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
@@ -93,42 +134,45 @@ class _SalesDocumentsPageState extends ConsumerState<SalesDocumentsPage> {
     );
   }
 
-  Widget _buildStatsGrid() {
+  // ---------------------------------------------------------------------------
+  // STATS (gradient KPI cards)
+  // ---------------------------------------------------------------------------
+  Widget _buildStatsGrid(int dealsCount, String revenue, int docsCount) {
     return Wrap(
       spacing: 16,
       runSpacing: 16,
       children: [
-        _buildStatCard('Total Revenue', 'Rs. 1.72M', 'This month', _goldLight),
-        _buildStatCard('Deals Closed', '4', 'This month', AppThemes.current.successColorAccent),
-        _buildStatCard('Pending Payments', 'Rs. 120K', '1 Invoice pending', AppThemes.current.dangerColorAccent),
-        _buildStatCard('Total Documents', '${_documents.length}', 'Uploaded files', _tealHighlight),
+        AppKpiCard(
+          title: 'Total Revenue',
+          value: revenue,
+          icon: Icons.monetization_on,
+          gradient: theme.orangeGrad,
+          trendText: 'Lifetime won',
+        ),
+        AppKpiCard(
+          title: 'Deals Closed',
+          value: '$dealsCount',
+          icon: Icons.check_circle_outline,
+          gradient: theme.greenGrad,
+          trendText: 'Successfully won',
+        ),
+        AppKpiCard(
+          title: 'Total Documents',
+          value: '$docsCount',
+          icon: Icons.folder_open,
+          gradient: theme.purpleGrad,
+          trendText: 'Uploaded files',
+        ),
       ],
     );
   }
 
-  Widget _buildStatCard(String title, String count, String subtitle, Color borderColor) {
-    return SizedBox(
-      width: 230,
-      child: _GlassCard(
-        padding: const EdgeInsets.all(20),
-        leftBorderColor: borderColor,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title.toUpperCase(), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: _textMuted, letterSpacing: 1.0)),
-            const SizedBox(height: 8),
-            Text(count, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: _textMain)),
-            const SizedBox(height: 4),
-            Text(subtitle, style: TextStyle(fontSize: 12, color: borderColor.withValues(alpha: 0.8), fontWeight: FontWeight.w500)),
-          ],
-        ),
-      ),
-    );
-  }
-
+  // ---------------------------------------------------------------------------
+  // TABS
+  // ---------------------------------------------------------------------------
   Widget _buildTabs() {
     return Container(
-      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _borderColor))),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: theme.borderColor))),
       child: Row(
         children: [
           _tabButton('Sales & Revenue', 0, Icons.trending_up),
@@ -146,18 +190,19 @@ class _SalesDocumentsPageState extends ConsumerState<SalesDocumentsPage> {
       child: Container(
         padding: const EdgeInsets.only(bottom: 12),
         decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: isActive ? _tealHighlight : Colors.transparent, width: 2)),
+          border: Border(
+            bottom: BorderSide(color: isActive ? theme.tealHighlight : Colors.transparent, width: 2),
+          ),
         ),
         child: Row(
           children: [
-            Icon(icon, size: 16, color: isActive ? _tealHighlight : _textMuted),
+            Icon(icon, size: 16, color: isActive ? theme.tealHighlight : theme.textMuted),
             const SizedBox(width: 8),
             Text(
               title,
-              style: TextStyle(
-                fontSize: 14,
+              style: theme.textTheme.bodyMedium?.copyWith(
                 fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
-                color: isActive ? _tealHighlight : _textMuted,
+                color: isActive ? theme.tealHighlight : theme.textMuted,
               ),
             ),
           ],
@@ -166,27 +211,96 @@ class _SalesDocumentsPageState extends ConsumerState<SalesDocumentsPage> {
     );
   }
 
-  // --- TAB 1: SALES TABLE ---
-  Widget _buildSalesTable() {
-    return _GlassCard(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        children: [
-          // Table Header
-          Row(
+  // ---------------------------------------------------------------------------
+  // TAB 1: SALES TABLE
+  // ---------------------------------------------------------------------------
+  Widget _buildSalesTable(List<Map<String, dynamic>> wonLeads, Map<String, String> agentNames) {
+    return AppPanel(
+      title: 'Recent Sales',
+      headerIcon: Icons.trending_up,
+      headerGradient: theme.greenGrad,
+      headerTrailing: Text(
+        '${wonLeads.length} won',
+        style: theme.textTheme.bodySmall?.copyWith(color: Colors.white70),
+      ),
+      child: wonLeads.isEmpty
+          ? Padding(
+        padding: const EdgeInsets.symmetric(vertical: 32),
+        child: Center(
+          child: Text('No won deals yet.', style: theme.textTheme.bodyMedium?.copyWith(color: theme.textMuted)),
+        ),
+      )
+          : SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: SizedBox(
+          width: 800,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              _th('Client Name', 3),
-              _th('Sales Agent', 3),
-              _th('Amount', 2),
-              _th('Date', 2),
-              _th('Status', 2),
-              const SizedBox(width: 60), // Action space
+              Row(
+                children: [
+                  _th('Client Name', 3),
+                  _th('Sales Agent', 3),
+                  _th('Amount', 2),
+                  _th('Status', 2),
+                ],
+              ),
+              Divider(color: theme.borderColor, height: 24),
+              for (final lead in wonLeads) _buildSaleRow(lead, agentNames),
             ],
           ),
-          Divider(color: _borderColor, height: 24),
+        ),
+      ),
+    );
+  }
 
-          // Table Rows
-          ..._recentSales.map((sale) => _salesRow(sale)).toList(),
+  Widget _buildSaleRow(Map<String, dynamic> lead, Map<String, String> agentNames) {
+    final ownerName = agentNames[lead['owner_id']?.toString()] ?? 'Unassigned';
+    final budget = lead['budget_pkr'];
+    final num budgetNum = budget is num ? budget : (double.tryParse('$budget') ?? 0);
+    final amount = budget != null ? 'Rs. ${budgetNum.toStringAsFixed(0)}' : 'N/A';
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 3,
+            child: Text(
+              (lead['business_name'] ?? 'Unknown').toString(),
+              style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          Expanded(
+            flex: 3,
+            child: Text(ownerName, style: theme.textTheme.bodySmall?.copyWith(color: theme.textMuted, fontSize: 13)),
+          ),
+          Expanded(
+            flex: 2,
+            child: Text(
+              amount,
+              style: theme.textTheme.bodyMedium?.copyWith(color: theme.goldLight, fontWeight: FontWeight.bold),
+            ),
+          ),
+          Expanded(
+            flex: 2,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: theme.successColor.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: theme.successColor.withValues(alpha: 0.3)),
+                ),
+                child: Text(
+                  'Won',
+                  style: theme.textTheme.labelSmall?.copyWith(color: theme.successColor, fontSize: 10, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -195,94 +309,75 @@ class _SalesDocumentsPageState extends ConsumerState<SalesDocumentsPage> {
   Widget _th(String text, int flex) {
     return Expanded(
       flex: flex,
-      child: Text(text.toUpperCase(), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: _textMuted)),
-    );
-  }
-
-  Widget _salesRow(Map<String, dynamic> sale) {
-    final isPaid = sale['status'] == 'Paid';
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Row(
-        children: [
-          Expanded(flex: 3, child: Text(sale['client'], style: TextStyle(fontWeight: FontWeight.bold, color: _textMain, fontSize: 13), overflow: TextOverflow.ellipsis)),
-          Expanded(flex: 3, child: Text(sale['agent'], style: TextStyle(color: _textMuted, fontSize: 13))),
-          Expanded(flex: 2, child: Text(sale['amount'], style: TextStyle(color: isPaid ? _goldLight : _textMain, fontWeight: FontWeight.bold, fontSize: 13))),
-          Expanded(flex: 2, child: Text(sale['date'], style: TextStyle(color: _textMuted, fontSize: 12))),
-          Expanded(
-            flex: 2,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: isPaid ? AppThemes.current.successColor.withValues(alpha: 0.1) : AppThemes.current.dangerColorAccent.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: isPaid ? AppThemes.current.successColor.withValues(alpha: 0.3) : AppThemes.current.dangerColorAccent.withValues(alpha: 0.3)),
-                ),
-                child: Text(sale['status'], style: TextStyle(color: isPaid ? AppThemes.current.successColor : AppThemes.current.dangerColorAccent, fontSize: 10, fontWeight: FontWeight.bold)),
-              ),
-            ),
-          ),
-          SizedBox(
-            width: 60,
-            child: IconButton(
-              icon: Icon(Icons.visibility, size: 18, color: _tealHighlight),
-              onPressed: () {},
-              tooltip: 'View Details',
-            ),
-          ),
-        ],
+      child: Text(
+        text.toUpperCase(),
+        style: theme.textTheme.labelSmall?.copyWith(fontSize: 11, fontWeight: FontWeight.w700),
       ),
     );
   }
 
-  // --- TAB 2: DOCUMENTS GRID ---
-  Widget _buildDocumentsGrid() {
-    return LayoutBuilder(builder: (context, constraints) {
-      int crossAxisCount = constraints.maxWidth > 1000 ? 3 : (constraints.maxWidth > 600 ? 2 : 1);
-
-      return GridView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: crossAxisCount,
-          crossAxisSpacing: 16,
-          mainAxisSpacing: 16,
-          childAspectRatio: 2.5,
-        ),
-        itemCount: _documents.length,
-        itemBuilder: (context, index) {
-          final doc = _documents[index];
-          return _documentCard(doc, index);
-        },
-      );
-    });
+  // ---------------------------------------------------------------------------
+  // TAB 2: DOCUMENTS GRID
+  // ---------------------------------------------------------------------------
+  String _dateOnly(dynamic value) {
+    final str = value?.toString() ?? '';
+    return str.length >= 10 ? str.substring(0, 10) : 'Recently';
   }
 
-  Widget _documentCard(Map<String, dynamic> doc, int index) {
-    // Document type ke hisaab se dynamic colors
-    Color docColor;
-    switch (doc['type']) {
-      case 'Quotation': docColor = _tealHighlight; break;
-      case 'Contract': docColor = AppThemes.current.successColor; break;
-      case 'Invoice': docColor = _goldLight; break;
-      case 'Proposal': docColor = AppThemes.current.dangerColorAccent; break;
-      default: docColor = _textMuted;
-    }
+  Widget _buildDocumentsGrid(List<Map<String, dynamic>> docs) {
+    return AppPanel(
+      title: 'Shared Documents',
+      headerIcon: Icons.folder_open,
+      headerGradient: theme.purpleGrad,
+      headerTrailing: Text(
+        '${docs.length} files',
+        style: theme.textTheme.bodySmall?.copyWith(color: Colors.white70),
+      ),
+      child: docs.isEmpty
+          ? Padding(
+        padding: const EdgeInsets.symmetric(vertical: 32),
+        child: Center(
+          child: Text('No documents uploaded yet.', style: theme.textTheme.bodyMedium?.copyWith(color: theme.textMuted)),
+        ),
+      )
+          : LayoutBuilder(
+        builder: (context, constraints) {
+          final int crossAxisCount = constraints.maxWidth > 1000 ? 3 : (constraints.maxWidth > 600 ? 2 : 1);
+          return GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: crossAxisCount,
+              crossAxisSpacing: 16,
+              mainAxisSpacing: 16,
+              childAspectRatio: 2.8,
+            ),
+            itemCount: docs.length,
+            itemBuilder: (context, index) => _buildDocCard(docs[index]),
+          );
+        },
+      ),
+    );
+  }
 
-    return _GlassCard(
+  Widget _buildDocCard(Map<String, dynamic> doc) {
+    return Container(
       padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: theme.surfaceSubtle,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: theme.borderColor),
+      ),
       child: Row(
         children: [
           Container(
-            width: 50, height: 50,
+            width: 48,
+            height: 48,
             decoration: BoxDecoration(
-              color: docColor.withValues(alpha: 0.15),
+              gradient: theme.purpleGrad,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: docColor.withValues(alpha: 0.3)),
             ),
-            child: Icon(doc['icon'], color: docColor, size: 24),
+            child: const Icon(Icons.insert_drive_file, color: Colors.white, size: 24),
           ),
           const SizedBox(width: 16),
           Expanded(
@@ -290,67 +385,20 @@ class _SalesDocumentsPageState extends ConsumerState<SalesDocumentsPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(doc['name'], style: TextStyle(fontWeight: FontWeight.bold, color: _textMain, fontSize: 13), overflow: TextOverflow.ellipsis),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Text(doc['type'], style: TextStyle(fontSize: 10, color: docColor, fontWeight: FontWeight.bold)),
-                    const SizedBox(width: 8),
-                    Text('• ${doc['size']}', style: TextStyle(fontSize: 10, color: _textMuted)),
-                  ],
+                Text(
+                  (doc['file_name'] ?? 'Document').toString(),
+                  style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+                  overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 4),
-                Text('Uploaded: ${doc['date']}', style: TextStyle(fontSize: 10, color: _textMuted)),
+                Text(
+                  'Uploaded: ${_dateOnly(doc['created_at'])}',
+                  style: theme.textTheme.bodySmall?.copyWith(fontSize: 10),
+                ),
               ],
             ),
           ),
-          IconButton(
-            icon: Icon(Icons.download, size: 18, color: _textMuted),
-            onPressed: () {},
-            tooltip: 'Download',
-          ),
         ],
-      ),
-    );
-  }
-}
-
-// --- Custom Glass Card Widget ---
-class _GlassCard extends StatelessWidget {
-  final Widget child;
-  final EdgeInsets padding;
-  final Color? leftBorderColor;
-
-  const _GlassCard({required this.child, this.padding = EdgeInsets.zero, this.leftBorderColor});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: _glassBg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _borderColor),
-        boxShadow: [
-          BoxShadow(color: _tealHighlight.withValues(alpha: 0.05), blurRadius: 20, offset: const Offset(0, 5)),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (leftBorderColor != null)
-                Container(width: 4, color: leftBorderColor),
-              Expanded(
-                child: Padding(
-                  padding: padding,
-                  child: child,
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

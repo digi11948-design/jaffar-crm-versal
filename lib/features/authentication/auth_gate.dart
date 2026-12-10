@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../core/constants/app_colors.dart';
+import '../../config/app_theme.dart';
 import '../../models/profile.dart';
 import '../../providers/auth_providers.dart';
+import '../../providers/theme_provider.dart';
 import 'login_screen.dart';
 import '../../models/user_role.dart';
 import '../admin/admin_home.dart';
@@ -14,6 +15,7 @@ class AuthGate extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(themeModeProvider);
     final uid = ref.watch(currentUserIdProvider);
     if (uid == null) return const LoginScreen();
 
@@ -36,9 +38,8 @@ class AuthGate extends ConsumerWidget {
           );
         }
 
-        // Yahan par ManagerHome call ho raha hai
         if (p.role == UserRole.admin) return AdminHome(profile: p);
-        if (p.role == UserRole.manager) return ManagerHome(profile: p); // Line 43
+        if (p.role == UserRole.manager) return ManagerHome(profile: p);
         if (p.role == UserRole.salesAgent) return AgentHome(profile: p);
         return HomePlaceholder(profile: p);
       },
@@ -53,9 +54,13 @@ class _Loading extends StatelessWidget {
   const _Loading();
 
   @override
-  Widget build(BuildContext context) => const Scaffold(
-    body: Center(child: CircularProgressIndicator()),
-  );
+  Widget build(BuildContext context) {
+    final theme = AppThemes.current;
+    return Scaffold(
+      backgroundColor: theme.bgColor,
+      body: Center(child: CircularProgressIndicator(color: theme.tealHighlight)),
+    );
+  }
 }
 
 class _Problem extends StatelessWidget {
@@ -73,7 +78,9 @@ class _Problem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = AppThemes.current;
     return Scaffold(
+      backgroundColor: theme.bgColor,
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
@@ -82,21 +89,28 @@ class _Problem extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.error_outline,
-                    size: 64, color: AppColors.danger),
+                Icon(Icons.error_outline,
+                    size: 64, color: theme.dangerColorAccent),
                 const SizedBox(height: 16),
                 Text(title,
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleLarge),
+                    style: theme.textTheme.titleLarge?.copyWith(color: theme.textMain)),
                 const SizedBox(height: 8),
-                Text(message, textAlign: TextAlign.center),
+                Text(message, textAlign: TextAlign.center, style: TextStyle(color: theme.textMuted)),
                 const SizedBox(height: 24),
                 if (onRetry != null) ...[
-                  FilledButton(onPressed: onRetry, child: const Text('Retry')),
+                  FilledButton(
+                    style: FilledButton.styleFrom(backgroundColor: theme.tealHighlight, foregroundColor: theme.bgColor),
+                    onPressed: onRetry,
+                    child: const Text('Retry'),
+                  ),
                   const SizedBox(height: 12),
                 ],
                 OutlinedButton(
-                    onPressed: onSignOut, child: const Text('Sign out')),
+                  style: OutlinedButton.styleFrom(foregroundColor: theme.textMain),
+                  onPressed: onSignOut,
+                  child: const Text('Sign out'),
+                ),
               ],
             ),
           ),
@@ -112,40 +126,47 @@ class HomePlaceholder extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final theme = AppThemes.current;
     return Scaffold(
+      backgroundColor: theme.bgColor,
       appBar: AppBar(
-        title: const Text('Jaffar CRM'),
+        backgroundColor: theme.glassBg,
+        title: Text('Jaffar CRM', style: TextStyle(color: theme.textMain)),
         actions: [
           TextButton.icon(
             onPressed: () => ref.read(authRepositoryProvider).signOut(),
-            icon: const Icon(Icons.logout),
-            label: const Text('Sign out'),
+            icon: Icon(Icons.logout, color: theme.dangerColorAccent),
+            label: Text('Sign out', style: TextStyle(color: theme.dangerColorAccent)),
           ),
         ],
       ),
       body: Center(
-        child: Card(
-          child: Padding(
-            padding: const EdgeInsets.all(32),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.verified_user,
-                    size: 64, color: AppColors.success),
-                const SizedBox(height: 16),
-                Text('Welcome, ${profile.fullName}',
-                    style: Theme.of(context).textTheme.headlineSmall),
-                const SizedBox(height: 8),
-                Chip(
-                  label: Text(profile.role.label),
-                  backgroundColor: AppColors.gold.withValues(alpha: 0.25),
-                ),
-                const SizedBox(height: 8),
-                Text(profile.email),
-                const SizedBox(height: 16),
-                const Text('Dashboards come in the next step.'),
-              ],
-            ),
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 450),
+          padding: const EdgeInsets.all(32),
+          decoration: BoxDecoration(
+            color: theme.glassBg,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: theme.borderColor),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.verified_user,
+                  size: 64, color: theme.successColor),
+              const SizedBox(height: 16),
+              Text('Welcome, ${profile.fullName}',
+                  style: theme.textTheme.headlineSmall?.copyWith(color: theme.textMain)),
+              const SizedBox(height: 8),
+              Chip(
+                label: Text(profile.role.label, style: TextStyle(color: theme.goldLight, fontWeight: FontWeight.bold)),
+                backgroundColor: theme.goldLight.withValues(alpha: 0.15),
+              ),
+              const SizedBox(height: 8),
+              Text(profile.email, style: TextStyle(color: theme.textMuted)),
+              const SizedBox(height: 16),
+              Text('Dashboards come in the next step.', style: TextStyle(color: theme.textMuted)),
+            ],
           ),
         ),
       ),

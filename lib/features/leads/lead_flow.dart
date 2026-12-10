@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../config/app_theme.dart'; // Theme import
+import '../../config/app_theme.dart';
 import '../../core/helpers/format.dart';
-import '../../providers/lead_providers.dart';
+import '../../providers/lead_provider.dart';
 
 /// The one flow every lead follows.
 const kStageLabels = [
@@ -46,9 +46,10 @@ int stageIndex(String status) {
 }
 
 void flowMsg(BuildContext c, String t, {bool bad = false}) {
+  final theme = AppThemes.current;
   ScaffoldMessenger.of(c).showSnackBar(SnackBar(
     content: Text(t),
-    backgroundColor: bad ? AppThemes.current.dangerColor : null,
+    backgroundColor: bad ? theme.dangerColor : null,
   ));
 }
 
@@ -67,47 +68,48 @@ class FlowBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tt = AppThemes.current.textTheme;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.5)),
       ),
-      child: Text(text,
-          style:
-          TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 11)),
+      child: Text(
+        text,
+        style: tt.labelSmall?.copyWith(color: color, fontWeight: FontWeight.w700),
+      ),
     );
   }
 }
 
 /// "Unapproved", "Rejected" and "Update unapproved" badges for a lead row.
 List<Widget> leadBadges(Map<String, dynamic> l) {
+  final theme = AppThemes.current;
   final a = l['approval_status']?.toString() ?? 'approved';
+
   return [
-    if (a == 'pending') FlowBadge('Unapproved', AppThemes.current.goldLight),
-    if (a == 'rejected') FlowBadge('Rejected', AppThemes.current.dangerColor),
+    if (a == 'pending') FlowBadge('Unapproved', theme.goldLight),
+    if (a == 'rejected') FlowBadge('Rejected', theme.dangerColor),
     if (l['has_pending_update'] == true)
-      FlowBadge('Update unapproved', AppThemes.current.goldLight),
+      FlowBadge('Update unapproved', theme.goldLight),
   ];
 }
 
 Color updateStatusColor(String s) {
+  final theme = AppThemes.current;
   switch (s) {
     case 'approved':
-      return AppThemes.current.successColor;
+      return theme.successColor;
     case 'rejected':
-      return AppThemes.current.dangerColor;
+      return theme.dangerColor;
     default:
-      return AppThemes.current.goldLight;
+      return theme.goldLight;
   }
 }
 
 // -------------------------------------------------------------- timeline
 
-/// Lead added → Meeting → Quotation → Negotiation → Won.
-/// Done steps are green, the current step is blue, a step waiting for
-/// Manager approval is orange.
 class StageTimeline extends StatelessWidget {
   const StageTimeline({super.key, required this.status, this.pendingStatus});
   final String status;
@@ -115,7 +117,8 @@ class StageTimeline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final theme = AppThemes.current;
+    final tt = theme.textTheme;
     final cur = stageIndex(status);
     final pend = pendingStatus == null ? -1 : stageIndex(pendingStatus!);
     final lost = status == 'lost';
@@ -128,19 +131,19 @@ class StageTimeline extends StatelessWidget {
       IconData icon;
       bool filled;
       if (waiting) {
-        c = AppThemes.current.goldLight;
+        c = theme.goldLight;
         icon = Icons.hourglass_top;
         filled = false;
       } else if (done) {
-        c = AppThemes.current.successColor;
+        c = theme.successColor;
         icon = Icons.check;
         filled = true;
       } else if (current) {
-        c = AppThemes.current.tealHighlight;
+        c = theme.tealHighlight;
         icon = i == 4 ? Icons.emoji_events : Icons.circle;
         filled = true;
       } else {
-        c = theme.hintColor;
+        c = theme.textMuted;
         icon = Icons.circle_outlined;
         filled = false;
       }
@@ -157,19 +160,15 @@ class StageTimeline extends StatelessWidget {
             ),
             child: Icon(icon,
                 size: current && i != 4 ? 8 : 15,
-                color: filled ? AppThemes.current.textMain : c),
+                color: filled ? Colors.white : c),
           ),
           const SizedBox(height: 6),
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(kStageLabels[i],
-                style: TextStyle(
-                    fontSize: 11,
-                    fontWeight:
-                    (current || waiting) ? FontWeight.w800 : FontWeight.w500,
-                    color: (current || waiting || done)
-                        ? null
-                        : theme.hintColor)),
+                style: tt.labelSmall?.copyWith(
+                    fontWeight: (current || waiting) ? FontWeight.w800 : FontWeight.w500,
+                    color: (current || waiting || done) ? theme.textMain : theme.textMuted)),
           ),
         ]),
       );
@@ -185,8 +184,8 @@ class StageTimeline extends StatelessWidget {
                 height: 2,
                 margin: const EdgeInsets.only(top: 13),
                 color: (!lost && cur >= 0 && i <= cur)
-                    ? AppThemes.current.successColor
-                    : theme.dividerColor,
+                    ? theme.successColor
+                    : theme.borderColor,
               ),
             ),
           dot(i),
@@ -203,17 +202,18 @@ class UpdateLines extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final theme = AppThemes.current;
+    final tt = theme.textTheme;
     Widget line(IconData i, String t) => Padding(
       padding: const EdgeInsets.only(top: 4),
       child: Row(children: [
-        Icon(i, size: 15, color: theme.hintColor),
+        Icon(i, size: 15, color: theme.textMuted),
         const SizedBox(width: 6),
-        Expanded(child: Text(t, style: theme.textTheme.bodySmall)),
+        Expanded(child: Text(t, style: tt.bodySmall)),
       ]),
     );
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(u['note']?.toString() ?? ''),
+      Text(u['note']?.toString() ?? '', style: tt.bodyMedium),
       if (u['meeting_at'] != null)
         line(
             Icons.event_outlined,
@@ -278,6 +278,9 @@ Future<void> showUpdateDialog(
     barrierDismissible: false,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setS) {
+        final theme = AppThemes.current;
+        final tt = theme.textTheme;
+
         Future<void> pick(bool meeting) async {
           final v = await _pickDateTime(ctx, meeting ? meetingAt : followAt);
           if (v == null) return;
@@ -326,7 +329,8 @@ Future<void> showUpdateDialog(
         }
 
         return AlertDialog(
-          title: const Text('Update lead'),
+          backgroundColor: theme.glassBg,
+          title: Text('Update lead', style: tt.titleLarge),
           content: SizedBox(
             width: 420,
             child: SingleChildScrollView(
@@ -336,6 +340,8 @@ Future<void> showUpdateDialog(
                 children: [
                   DropdownButtonFormField<String>(
                     initialValue: stage,
+                    isExpanded: true,
+                    dropdownColor: theme.glassBg,
                     decoration: const InputDecoration(labelText: 'Stage'),
                     items: [
                       for (final s in opts)
@@ -371,12 +377,14 @@ Future<void> showUpdateDialog(
                     if (meetingAt != null)
                       IconButton(
                           onPressed: () => setS(() => meetingAt = null),
-                          icon: const Icon(Icons.close, size: 18)),
+                          icon: Icon(Icons.close, size: 18, color: theme.textMuted)),
                   ]),
                   if (meetingAt != null) ...[
                     const SizedBox(height: 8),
                     DropdownButtonFormField<String>(
                       initialValue: meetingType,
+                      isExpanded: true,
+                      dropdownColor: theme.glassBg,
                       decoration:
                       const InputDecoration(labelText: 'Meeting type'),
                       items: [
@@ -405,19 +413,18 @@ Future<void> showUpdateDialog(
                     if (followAt != null)
                       IconButton(
                           onPressed: () => setS(() => followAt = null),
-                          icon: const Icon(Icons.close, size: 18)),
+                          icon: Icon(Icons.close, size: 18, color: theme.textMuted)),
                   ]),
                   const SizedBox(height: 12),
                   Text(
                       isManager
                           ? 'This will be applied straight away.'
                           : 'This goes to your Manager. Until it is approved the lead shows "Update unapproved".',
-                      style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(ctx).hintColor)),
+                      style: tt.bodySmall),
                   if (error != null) ...[
                     const SizedBox(height: 8),
                     Text(error!,
-                        style: TextStyle(color: AppThemes.current.dangerColor)),
+                        style: tt.bodyMedium?.copyWith(color: theme.dangerColor)),
                   ],
                 ],
               ),
@@ -428,7 +435,6 @@ Future<void> showUpdateDialog(
                 onPressed: busy ? null : () => Navigator.pop(ctx),
                 child: const Text('Cancel')),
             FilledButton(
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
               onPressed: busy ? null : send,
               child: Text(busy ? 'Sending...' : 'Submit'),
             ),
@@ -440,11 +446,14 @@ Future<void> showUpdateDialog(
 }
 
 Future<String?> _askReason(BuildContext context, String title) async {
+  final theme = AppThemes.current;
+  final tt = theme.textTheme;
   final c = TextEditingController();
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(title),
+      backgroundColor: theme.glassBg,
+      title: Text(title, style: tt.titleLarge),
       content: SizedBox(
         width: 400,
         child: TextField(
@@ -460,7 +469,6 @@ Future<String?> _askReason(BuildContext context, String title) async {
             onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Cancel')),
         FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Reject')),
       ],

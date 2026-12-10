@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../config/app_theme.dart';
 
 class AppTextField extends StatelessWidget {
   const AppTextField({
@@ -32,6 +33,7 @@ class AppTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = AppThemes.current;
     return TextFormField(
       controller: controller,
       focusNode: focusNode,
@@ -42,10 +44,22 @@ class AppTextField extends StatelessWidget {
       onFieldSubmitted: onSubmitted,
       validator: validator,
       autofillHints: autofillHints,
+      style: TextStyle(color: theme.textMain),
       decoration: InputDecoration(
         labelText: label,
-        prefixIcon: icon == null ? null : Icon(icon),
+        labelStyle: TextStyle(color: theme.textMuted),
+        prefixIcon: icon == null ? null : Icon(icon, color: theme.textMuted),
         suffixIcon: suffix,
+        filled: true,
+        fillColor: theme.surfaceSubtle,
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(color: theme.borderColor),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(color: theme.tealHighlight),
+        ),
       ),
     );
   }

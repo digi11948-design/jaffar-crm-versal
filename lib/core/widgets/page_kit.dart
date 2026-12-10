@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-
+import '../../config/app_theme.dart';
 import '../helpers/format.dart';
 
 /// Page title block, same look as the HTML demo's pageHead().
@@ -11,7 +11,7 @@ class PageHead extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final theme = AppThemes.current;
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Row(
@@ -26,12 +26,12 @@ class PageHead extends StatelessWidget {
                         fontSize: 11,
                         letterSpacing: 1.4,
                         fontWeight: FontWeight.w700,
-                        color: theme.hintColor)),
+                        color: theme.tealHighlight)),
                 const SizedBox(height: 4),
                 Text(title,
                     style: theme.textTheme.headlineMedium
-                        ?.copyWith(fontWeight: FontWeight.w800)),
-                Text(desc, style: TextStyle(color: theme.hintColor)),
+                        ?.copyWith(fontWeight: FontWeight.w800, color: theme.textMain)),
+                Text(desc, style: TextStyle(color: theme.textMuted)),
               ],
             ),
           ),
@@ -60,38 +60,38 @@ class Pill extends StatelessWidget {
   );
 }
 
-String money(dynamic v, [dynamic cur]) {
-  final c = (cur ?? 'PKR').toString();
-  return '${c == 'PKR' ? 'Rs.' : c} ${fmtNum(v)}';
-}
-
-/// "2026-11-09" or an ISO time -> "09-11-2026".
-String dmy(dynamic v) {
-  final d = DateTime.tryParse(v?.toString() ?? '')?.toLocal();
-  if (d == null) return '—';
-  return '${d.day.toString().padLeft(2, '0')}-'
-      '${d.month.toString().padLeft(2, '0')}-${d.year}';
-}
-
-Widget emptyCard(BuildContext context, String text) => Card(
-  child: Padding(
+Widget emptyCard(BuildContext context, String text) {
+  final theme = AppThemes.current;
+  return Container(
     padding: const EdgeInsets.all(28),
+    decoration: BoxDecoration(
+      color: theme.glassBg,
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: theme.borderColor),
+    ),
     child: Center(
         child: Text(text,
             textAlign: TextAlign.center,
-            style: TextStyle(color: Theme.of(context).hintColor))),
-  ),
-);
+            style: TextStyle(color: theme.textMuted))),
+  );
+}
 
-Widget errorBox(Object e, VoidCallback retry) => Center(
-  child: Padding(
-    padding: const EdgeInsets.all(24),
-    child: Column(mainAxisSize: MainAxisSize.min, children: [
-      const Icon(Icons.error_outline, size: 48, color: Colors.redAccent),
-      const SizedBox(height: 8),
-      Text(e.toString(), textAlign: TextAlign.center),
-      const SizedBox(height: 12),
-      FilledButton(onPressed: retry, child: const Text('Retry')),
-    ]),
-  ),
-);
+Widget errorBox(Object e, VoidCallback retry) {
+  final theme = AppThemes.current;
+  return Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.error_outline, size: 48, color: theme.dangerColorAccent),
+        const SizedBox(height: 8),
+        Text(e.toString(), textAlign: TextAlign.center, style: TextStyle(color: theme.textMain)),
+        const SizedBox(height: 12),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: theme.tealHighlight, foregroundColor: theme.bgColor),
+          onPressed: retry,
+          child: const Text('Retry'),
+        ),
+      ]),
+    ),
+  );
+}

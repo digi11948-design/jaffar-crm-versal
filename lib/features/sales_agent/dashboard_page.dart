@@ -2,21 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../config/app_theme.dart'; // Theme import
+import '../../config/app_theme.dart';
 import '../../core/helpers/format.dart';
 import '../../core/helpers/nav_bus.dart';
-import '../../core/widgets/dash_charts.dart';
-import '../../core/widgets/motion.dart';
 import '../../models/profile.dart';
 import '../../providers/agent_dashboard_v2_provider.dart';
+import '../../providers/theme_provider.dart';
 import '../leads/add_lead_screen.dart';
 
-const _symbolFonts = [
-  'Noto Sans Symbols',
-  'Noto Sans Symbols 2',
-  'Segoe UI Symbol',
-  'Arial Unicode MS',
-];
+/// 1500000 -> "Rs. 1.50M", 12300 -> "Rs. 12.3K", 800 -> "Rs. 800"
+String _short(num n) {
+  if (n >= 1000000) return 'Rs. ${(n / 1000000).toStringAsFixed(2)}M';
+  if (n >= 1000) return 'Rs. ${(n / 1000).toStringAsFixed(1)}K';
+  return 'Rs. ${n.toStringAsFixed(0)}';
+}
 
 class DashboardPage extends ConsumerWidget {
   const DashboardPage({super.key, required this.profile});
@@ -24,35 +23,42 @@ class DashboardPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Theme change par page rebuild karne ke liye
+    ref.watch(themeModeProvider);
+    final theme = AppThemes.current;
+    final tt = theme.textTheme;
     final async = ref.watch(agentDashboardV2Provider);
-    return async.when(
-      loading: () => Center(child: CircularProgressIndicator(color: AppThemes.current.tealHighlight)),
-      error: (e, _) {
-        final missing = e.toString().contains('agent_dashboard_v2');
-        return Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.error_outline, size: 52, color: AppThemes.current.dangerColorAccent), // const hata diya
-              const SizedBox(height: 12),
-              const Text('Could not load the dashboard',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 8),
-              Text(
-                missing
-                    ? 'Script 015 has not been run in Supabase yet.'
-                    : e.toString(),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 16),
-              FilledButton(
+
+    return ColoredBox(
+      color: theme.bgColor,
+      child: async.when(
+        loading: () => Center(child: CircularProgressIndicator(color: theme.tealHighlight)),
+        error: (e, _) {
+          final missing = e.toString().contains('agent_dashboard_v2');
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.error_outline, size: 52, color: theme.dangerColor),
+                const SizedBox(height: 12),
+                Text('Could not load the dashboard', style: tt.titleLarge),
+                const SizedBox(height: 8),
+                Text(
+                  missing ? 'Script 015 has not been run in Supabase yet.' : e.toString(),
+                  textAlign: TextAlign.center,
+                  style: tt.bodyMedium?.copyWith(color: theme.textMuted),
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
                   onPressed: () => ref.invalidate(agentDashboardV2Provider),
-                  child: const Text('Retry')),
-            ]),
-          ),
-        );
-      },
-      data: (d) => _Body(d: d, profile: profile),
+                  child: const Text('Retry'),
+                ),
+              ]),
+            ),
+          );
+        },
+        data: (d) => _Body(d: d, profile: profile),
+      ),
     );
   }
 }
@@ -73,39 +79,25 @@ class _Body extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
+    ref.watch(themeModeProvider);
+    final theme = AppThemes.current;
+    final tt = theme.textTheme;
+
     final p = asMap(d['profile']);
     final s = asMap(d['stats']);
-    final name = (p['full_name']?.toString().trim().isNotEmpty ?? false)
-        ? p['full_name'].toString()
-        : profile.fullName;
+    final name = (p['full_name']?.toString().trim().isNotEmpty ?? false) ? p['full_name'].toString() : profile.fullName;
     final first = name.trim().split(RegExp(r'\s+')).first;
-
     final wide = MediaQuery.of(context).size.width >= 900;
 
-    final teal = AppThemes.current.tealHighlight;
-    final gold = AppThemes.current.goldLight;
-
     final stats = <_StatDef>[
-      _StatDef('Total Leads', toNum(s['total_leads']), 'Assigned + self-added',
-          '♙', teal, 'My Leads'),
-      _StatDef('Meetings Today', toNum(s['meetings_today']),
-          'Scheduled for today', '▦', teal, 'Meetings',
-          filter: 'today'),
-      _StatDef('Open Follow-ups', toNum(s['open_followups']),
-          'Pending / upcoming', '◷', gold, 'Follow-ups'),
-      _StatDef('Quotations', toNum(s['quotations']), 'Created quotations', '▤',
-          teal, 'Quotations'), // Hardcoded purple replaced with teal
-      _StatDef('Won Deals', toNum(s['won_deals']), 'Successfully closed', '◇',
-          teal, 'Deals'),
-      _StatDef('Sales Achieved', toNum(s['sales_achieved']), 'Won deal value',
-          '↗', teal, 'Deals',
-          money: true),
-      _StatDef('Pending Deals', toNum(s['pending_deals']), 'In progress', '☆',
-          gold, 'My Leads'),
-      _StatDef('Overdue Follow-ups', toNum(s['overdue_followups']),
-          'Needs attention', '!', AppThemes.current.dangerColorAccent, 'Follow-ups',
-          filter: 'overdue'),
+      _StatDef('Total Leads', toNum(s['total_leads']), 'Assigned + self-added', Icons.people_alt_outlined, 'My Leads'),
+      _StatDef('Meetings Today', toNum(s['meetings_today']), 'Scheduled for today', Icons.event_outlined, 'Meetings', filter: 'today'),
+      _StatDef('Open Follow-ups', toNum(s['open_followups']), 'Pending / upcoming', Icons.phone_callback_outlined, 'Follow-ups'),
+      _StatDef('Quotations', toNum(s['quotations']), 'Created quotations', Icons.description_outlined, 'Quotations'),
+      _StatDef('Won Deals', toNum(s['won_deals']), 'Successfully closed', Icons.emoji_events_outlined, 'Deals'),
+      _StatDef('Sales Achieved', toNum(s['sales_achieved']), 'Won deal value', Icons.trending_up, 'Deals', money: true),
+      _StatDef('Pending Deals', toNum(s['pending_deals']), 'In progress', Icons.star_border, 'My Leads'),
+      _StatDef('Overdue Follow-ups', toNum(s['overdue_followups']), 'Needs attention', Icons.warning_amber_outlined, 'Follow-ups', filter: 'overdue'),
     ];
 
     return Center(
@@ -114,41 +106,22 @@ class _Body extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 22, 20, 110),
           children: [
-            Reveal(child: _Header(first: first, onAdd: () => _addLead(context, ref))),
+            _Header(first: first, onAdd: () => _addLead(context, ref)),
             const SizedBox(height: 14),
-            Reveal(
-                delay: const Duration(milliseconds: 80),
-                child: _Hero(
-                    name: name,
-                    p: p,
-                    target: toNum(s['target_revenue']),
-                    period: d['period']?.toString() ?? '')),
+            _Hero(name: name, p: p, target: toNum(s['target_revenue']), period: d['period']?.toString() ?? ''),
             const SizedBox(height: 14),
             _StatGrid(stats: stats),
             const SizedBox(height: 14),
-            _twoCols(
-              wide,
-              Reveal(delay: const Duration(milliseconds: 520), child: _growthPanel(context)),
-              Reveal(delay: const Duration(milliseconds: 600), child: _targetPanel(context, s)),
-            ),
+            _twoCols(wide, _growthPanel(theme), _targetPanel(theme, s)),
             const SizedBox(height: 14),
-            _twoCols(
-              wide,
-              Reveal(delay: const Duration(milliseconds: 680), child: _funnelPanel(context)),
-              Reveal(delay: const Duration(milliseconds: 760), child: _meetingsPanel(context)),
-            ),
+            _twoCols(wide, _funnelPanel(theme), _meetingsPanel(theme)),
             const SizedBox(height: 14),
-            _twoCols(
-              wide,
-              Reveal(delay: const Duration(milliseconds: 840), child: _activityPanel(context)),
-              Reveal(delay: const Duration(milliseconds: 920), child: _recentPanel(context)),
-            ),
+            _twoCols(wide, _activityPanel(theme), _recentPanel(theme)),
             if (d['generated_at'] != null)
               Padding(
                 padding: const EdgeInsets.only(top: 18),
                 child: Center(
-                  child: Text('Updated ${fmtDateTime(d['generated_at'])}',
-                      style: TextStyle(color: theme.hintColor, fontSize: 11)),
+                  child: Text('Updated ${fmtDateTime(d['generated_at'])}', style: tt.labelSmall),
                 ),
               ),
           ],
@@ -157,127 +130,128 @@ class _Body extends ConsumerWidget {
     );
   }
 
+  // NOTE: IntrinsicHeight yahan nahi lag sakta, kyunke AppPanel andar LayoutBuilder
+  // use karta hai (LayoutBuilder intrinsic height support nahi karta).
   Widget _twoCols(bool wide, Widget a, Widget b) {
-    if (!wide) {
-      return Column(children: [a, const SizedBox(height: 14), b]);
-    }
-    return IntrinsicHeight(
-      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Expanded(flex: 165, child: a),
-        const SizedBox(width: 14),
-        Expanded(flex: 100, child: b),
-      ]),
-    );
+    if (!wide) return Column(children: [a, const SizedBox(height: 14), b]);
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Expanded(flex: 165, child: a),
+      const SizedBox(width: 14),
+      Expanded(flex: 100, child: b),
+    ]);
   }
 
-  // ---- panels
+  // Panel header ke andar chhota text (gradient par white)
+  Widget _subLabel(String text, ThemeModel theme) =>
+      Text(text, style: theme.textTheme.bodySmall?.copyWith(color: Colors.white.withValues(alpha: 0.85)));
 
-  Widget _panelHead(BuildContext context, String title, String sub, {Widget? action}) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Row(children: [
-        Expanded(
-          child: Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
-        ),
-        if (action != null) action
-        else Text(sub, style: TextStyle(fontSize: 11, color: theme.hintColor)),
-      ]),
-    );
-  }
-
-  Widget _pillButton(BuildContext context, String text, VoidCallback onTap) {
-    final dark = AppThemes.current.isDark;
+  // Panel header ke andar action button (gradient par white)
+  Widget _headerAction(String text, VoidCallback onTap, ThemeModel theme) {
     return InkWell(
       borderRadius: BorderRadius.circular(9),
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: dark ? AppThemes.current.textMain.withValues(alpha: 0.1) : AppThemes.current.textMain.withValues(alpha: 0.05),
+          color: Colors.white.withValues(alpha: 0.2),
           borderRadius: BorderRadius.circular(9),
         ),
-        child: Text(text, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppThemes.current.tealHighlight)),
+        child: Text(text, style: theme.textTheme.labelSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
       ),
     );
   }
 
-  Widget _growthPanel(BuildContext context) {
+  // ------------------------------------------------------------ growth
+  Widget _growthPanel(ThemeModel theme) {
+    final tt = theme.textTheme;
     final g = asList(d['growth']);
-    final labels = [for (final m in g) asMap(m)['month'].toString()];
     final sales = [for (final m in g) toNum(asMap(m)['sales']).toDouble()];
-    final target = [for (final m in g) toNum(asMap(m)['target']).toDouble()];
-    final theme = Theme.of(context);
-    final teal = AppThemes.current.tealHighlight;
-    final gold = AppThemes.current.goldLight;
+    final maxVal = sales.isEmpty ? 1.0 : sales.reduce((a, b) => a > b ? a : b);
 
-    return TiltCard(
-      maxTilt: 0.02,
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _panelHead(context, 'Sales Growth', 'Monthly overview'),
-        GrowthChart(labels: labels, sales: sales, target: target),
-        const SizedBox(height: 6),
-        Row(children: [
-          _Dot(teal),
-          const SizedBox(width: 5),
-          Text('Sales', style: TextStyle(fontSize: 11, color: theme.hintColor)),
-          const SizedBox(width: 14),
-          _Dot(gold),
-          const SizedBox(width: 5),
-          Text('Target pace', style: TextStyle(fontSize: 11, color: theme.hintColor)),
-        ]),
-      ]),
+    return AppPanel(
+      title: 'Sales Growth',
+      headerIcon: Icons.bar_chart,
+      headerGradient: theme.blueGrad,
+      headerTrailing: _subLabel('Monthly overview', theme),
+      child: SizedBox(
+        height: 160,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          children: [
+            for (var i = 0; i < sales.length; i++)
+              Column(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Container(
+                    width: 24,
+                    height: (sales[i] / (maxVal == 0 ? 1 : maxVal)) * 120 + 10,
+                    decoration: BoxDecoration(
+                      gradient: theme.blueGrad,
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(asMap(g[i])['month'].toString(), style: tt.labelSmall),
+                ],
+              ),
+          ],
+        ),
+      ),
     );
   }
 
-  Widget _targetPanel(BuildContext context, Map<String, dynamic> s) {
-    final theme = Theme.of(context);
+  // ------------------------------------------------------------ target
+  Widget _targetPanel(ThemeModel theme, Map<String, dynamic> s) {
+    final tt = theme.textTheme;
     final target = toNum(s['target_revenue']);
     final achieved = toNum(s['sales_achieved']);
-    final pct = target > 0 ? (achieved * 100 / target).toDouble() : 0.0;
-    final remaining = target > achieved ? target - achieved : 0;
-    final frac = target > 0 ? (achieved / target).clamp(0, 1).toDouble() : 0.0;
-    final dark = AppThemes.current.isDark;
-    final teal = AppThemes.current.tealHighlight;
+    final pct = target > 0 ? (achieved / target).clamp(0.0, 1.0).toDouble() : 0.0;
 
-    return TiltCard(
-      maxTilt: 0.02,
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+    return AppPanel(
+      title: 'Monthly Target',
+      headerIcon: Icons.flag_outlined,
+      headerGradient: theme.greenGrad,
+      headerTrailing: _subLabel('Won deals only', theme),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _panelHead(context, 'Monthly Target', 'Won deals only'),
-        Center(child: TargetRing(percent: pct)),
-        const SizedBox(height: 14),
-        _kv(theme, 'Achieved', 'Rs. ${fmtNum(achieved)}'),
-        const SizedBox(height: 6),
-        TweenAnimationBuilder<double>(
-          key: ValueKey(frac),
-          tween: Tween<double>(begin: 0, end: frac),
-          duration: const Duration(milliseconds: 1200),
-          curve: Curves.easeOutCubic,
-          builder: (context, v, child) => ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-              value: v,
-              minHeight: 8,
-              color: teal,
-              backgroundColor: dark ? AppThemes.current.textMain.withValues(alpha: 0.1) : AppThemes.current.textMain.withValues(alpha: 0.05),
-            ),
+        Center(
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              SizedBox(
+                width: 120,
+                height: 120,
+                child: CircularProgressIndicator(
+                  value: pct,
+                  strokeWidth: 12,
+                  backgroundColor: theme.surfaceSubtle,
+                  valueColor: AlwaysStoppedAnimation<Color>(pct >= 1 ? theme.successColor : theme.tealHighlight),
+                ),
+              ),
+              Text('${(pct * 100).toInt()}%', style: tt.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+            ],
           ),
         ),
-        const SizedBox(height: 10),
-        _kv(theme, 'Remaining', 'Rs. ${fmtNum(remaining)}'),
+        const SizedBox(height: 20),
+        _kv('Achieved', 'Rs. ${fmtNum(achieved)}', theme),
+        const SizedBox(height: 8),
+        _kv('Remaining', 'Rs. ${fmtNum(target - achieved < 0 ? 0 : target - achieved)}', theme),
       ]),
     );
   }
 
-  Widget _kv(ThemeData theme, String k, String v) => Row(children: [
-    Text(k, style: TextStyle(fontSize: 12, color: theme.hintColor)),
-    const Spacer(),
-    Text(v, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-  ]);
+  Widget _kv(String k, String v, ThemeModel theme) {
+    final tt = theme.textTheme;
+    return Row(children: [
+      Text(k, style: tt.bodySmall),
+      const Spacer(),
+      Text(v, style: tt.titleSmall),
+    ]);
+  }
 
-  Widget _funnelPanel(BuildContext context) {
+  // ------------------------------------------------------------ funnel
+  Widget _funnelPanel(ThemeModel theme) {
+    final tt = theme.textTheme;
     final f = asMap(d['funnel']);
     final rows = <MapEntry<String, int>>[
       MapEntry('New Lead', toNum(f['new']).toInt()),
@@ -288,155 +262,180 @@ class _Body extends ConsumerWidget {
       MapEntry('Won', toNum(f['won']).toInt()),
     ];
     var max = 0;
-    for (final r in rows) { if (r.value > max) max = r.value; }
-    return TiltCard(
-      maxTilt: 0.02,
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
+    for (final r in rows) {
+      if (r.value > max) max = r.value;
+    }
+
+    return AppPanel(
+      title: 'Lead Conversion Funnel',
+      headerIcon: Icons.filter_alt_outlined,
+      headerGradient: theme.purpleGrad,
+      headerTrailing: _subLabel('Current records', theme),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _panelHead(context, 'Lead Conversion Funnel', 'Current records'),
-        for (var i = 0; i < rows.length; i++)
-          FunnelBar(label: rows[i].key, value: rows[i].value, max: max, index: i),
+        for (var i = 0; i < rows.length; i++) ...[
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(rows[i].key, style: tt.bodySmall),
+              Text('${rows[i].value}', style: tt.titleSmall),
+            ],
+          ),
+          const SizedBox(height: 4),
+          LinearProgressIndicator(
+            value: max == 0 ? 0 : rows[i].value / max,
+            backgroundColor: theme.surfaceSubtle,
+            color: i == rows.length - 1 ? theme.successColor : theme.tealHighlight,
+            minHeight: 8,
+            borderRadius: BorderRadius.circular(4),
+          ),
+          SizedBox(height: i == rows.length - 1 ? 0 : 12),
+        ],
       ]),
     );
   }
 
-  Widget _meetingsPanel(BuildContext context) {
-    final theme = Theme.of(context);
-    final dark = AppThemes.current.isDark;
+  // ---------------------------------------------------------- meetings
+  Widget _meetingsPanel(ThemeModel theme) {
+    final tt = theme.textTheme;
     final list = asList(d['meetings']);
-    return TiltCard(
-      maxTilt: 0.02,
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _panelHead(context, 'Upcoming Meetings', '',
-            action: _pillButton(context, 'View calendar', () => NavBus.open('Calendar'))),
-        if (list.isEmpty)
-          _empty(theme, 'No upcoming meetings scheduled.')
-        else
+
+    return AppPanel(
+      title: 'Upcoming Meetings',
+      headerIcon: Icons.event_outlined,
+      headerGradient: theme.orangeGrad,
+      headerTrailing: _headerAction('View calendar', () => NavBus.open('Calendar'), theme),
+      child: list.isEmpty
+          ? _empty('No upcoming meetings scheduled.', theme)
+          : Column(
+        children: [
           for (final raw in list)
             Builder(builder: (context) {
               final m = asMap(raw);
               final dt = DateTime.tryParse(m['start'].toString())?.toLocal();
               return Padding(
-                padding: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.only(bottom: 12),
                 child: Row(children: [
                   Container(
                     width: 44,
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     decoration: BoxDecoration(
-                      color: dark ? AppThemes.current.textMain.withValues(alpha: 0.05) : AppThemes.current.textMain.withValues(alpha: 0.05),
+                      color: theme.surfaceSubtle,
                       borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: theme.borderColor),
                     ),
                     child: Column(children: [
-                      Text(dt == null ? '-' : DateFormat('d').format(dt),
-                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-                      Text(dt == null ? '' : DateFormat('MMM').format(dt),
-                          style: TextStyle(fontSize: 10, color: theme.hintColor)),
+                      Text(dt == null ? '-' : DateFormat('d').format(dt), style: tt.titleSmall),
+                      Text(dt == null ? '' : DateFormat('MMM').format(dt), style: tt.labelSmall),
                     ]),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text((m['lead'] ?? m['title'] ?? 'Meeting').toString(),
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-                      Text([if (dt != null) DateFormat('hh:mm a').format(dt), humanize(m['type'].toString())].join('  •  '),
-                          style: TextStyle(fontSize: 11, color: theme.hintColor)),
+                      Text((m['lead'] ?? m['title'] ?? 'Meeting').toString(), overflow: TextOverflow.ellipsis, style: tt.titleSmall),
+                      Text(
+                        [if (dt != null) DateFormat('hh:mm a').format(dt), humanize(m['type'].toString())].join('  •  '),
+                        style: tt.labelSmall,
+                      ),
                     ]),
                   ),
                 ]),
               );
             }),
-      ]),
+        ],
+      ),
     );
   }
 
-  Widget _activityPanel(BuildContext context) {
+  // ---------------------------------------------------------- activity
+  Widget _activityPanel(ThemeModel theme) {
     final a = asMap(d['activity']);
-    const labels = ['Leads', 'Meetings', 'Follow-ups', 'Quotes', 'Deals', 'Actions'];
     final values = [
-      toNum(a['leads']).toDouble(), toNum(a['meetings']).toDouble(), toNum(a['followups']).toDouble(),
-      toNum(a['quotes']).toDouble(), toNum(a['deals']).toDouble(), toNum(a['actions']).toDouble(),
+      toNum(a['leads']).toDouble(),
+      toNum(a['meetings']).toDouble(),
+      toNum(a['followups']).toDouble(),
+      toNum(a['quotes']).toDouble(),
+      toNum(a['deals']).toDouble(),
+      toNum(a['actions']).toDouble(),
     ];
-    return TiltCard(
-      maxTilt: 0.02,
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _panelHead(context, 'Sales Activity', 'This month'),
-        ActivityChart(labels: labels, values: values),
-      ]),
+    final maxVal = values.isEmpty ? 1.0 : values.reduce((a, b) => a > b ? a : b);
+
+    return AppPanel(
+      title: 'Sales Activity',
+      headerIcon: Icons.show_chart,
+      headerGradient: theme.orangeGrad,
+      headerTrailing: _subLabel('This month', theme),
+      child: SizedBox(
+        height: 150,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          children: [
+            for (var i = 0; i < values.length; i++)
+              Container(
+                width: 20,
+                height: (values[i] / (maxVal == 0 ? 1 : maxVal)) * 120 + 10,
+                decoration: BoxDecoration(
+                  gradient: theme.orangeGrad,
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 
-  Widget _recentPanel(BuildContext context) {
-    final theme = Theme.of(context);
+  // ------------------------------------------------------------ recent
+  Widget _recentPanel(ThemeModel theme) {
+    final tt = theme.textTheme;
     final list = asList(d['recent']);
-    IconData iconOf(String t) {
-      switch (t) {
-        case 'lead_created': return Icons.person_add_alt_1_outlined;
-        case 'call': return Icons.phone_outlined;
-        case 'meeting': return Icons.event_outlined;
-        case 'follow_up': return Icons.phone_callback_outlined;
-        case 'quotation': return Icons.request_quote_outlined;
-        case 'deal': return Icons.handshake_outlined;
-        case 'whatsapp': return Icons.chat_outlined;
-        default: return Icons.bolt_outlined;
-      }
-    }
 
-    return TiltCard(
-      maxTilt: 0.02,
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _panelHead(context, 'Recent Activity', '',
-            action: _pillButton(context, 'View all', () => NavBus.open('Activity History'))),
-        if (list.isEmpty)
-          _empty(theme, 'Your activity will appear here.')
-        else
+    return AppPanel(
+      title: 'Recent Activity',
+      headerIcon: Icons.history,
+      headerGradient: theme.purpleGrad,
+      headerTrailing: _headerAction('View all', () => NavBus.open('Activity History'), theme),
+      child: list.isEmpty
+          ? _empty('Your activity will appear here.', theme)
+          : Column(
+        children: [
           for (final raw in list)
             Builder(builder: (context) {
               final a = asMap(raw);
-              final type = a['type'].toString();
-              final title = (a['description'] ?? humanize(type)).toString();
+              final title = (a['description'] ?? humanize(a['type'].toString())).toString();
               return Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: Row(children: [
                   Container(
-                    width: 30, height: 30,
+                    width: 30,
+                    height: 30,
                     decoration: BoxDecoration(
-                      color: AppThemes.current.tealHighlight.withValues(alpha: 0.16),
+                      color: theme.tealHighlight.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(9),
                     ),
-                    child: Icon(iconOf(type), size: 16, color: AppThemes.current.tealHighlight),
+                    child: Icon(Icons.bolt, size: 16, color: theme.tealHighlight),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
-                      Text([if (a['lead'] != null) a['lead'].toString(), fmtDateTime(a['at'])].join('  •  '),
-                          style: TextStyle(fontSize: 11, color: theme.hintColor)),
+                      Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: tt.titleSmall),
+                      Text(fmtDateTime(a['at']), style: tt.labelSmall),
                     ]),
                   ),
                 ]),
               );
             }),
-      ]),
+        ],
+      ),
     );
   }
 
-  Widget _empty(ThemeData theme, String text) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 34),
-    child: Center(child: Text(text, style: TextStyle(color: theme.hintColor, fontSize: 13))),
-  );
-}
-
-class _Dot extends StatelessWidget {
-  const _Dot(this.color);
-  final Color color;
-  @override
-  Widget build(BuildContext context) => Container(
-      width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle));
+  Widget _empty(String text, ThemeModel theme) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 34),
+      child: Center(child: Text(text, style: theme.textTheme.bodySmall)),
+    );
+  }
 }
 
 // ----------------------------------------------------------------- header
@@ -448,19 +447,14 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final teal = AppThemes.current.tealHighlight;
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    final theme = AppThemes.current;
+    final tt = theme.textTheme;
+    return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('JAFFAR SALES CRM / WORKSPACE',
-              style: TextStyle(fontSize: 10.5, letterSpacing: 1.3, fontWeight: FontWeight.w800, color: teal)),
-          const SizedBox(height: 4),
-          Text('Good day, $first 👋',
-              style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
+          Text('Good day, $first 👋', style: tt.headlineMedium),
           const SizedBox(height: 2),
-          Text('Here is your personal sales performance at a glance.',
-              style: TextStyle(fontSize: 13, color: theme.hintColor)),
+          Text('Here is your personal sales performance at a glance.', style: tt.bodyMedium?.copyWith(color: theme.textMuted)),
         ]),
       ),
       const SizedBox(width: 12),
@@ -469,8 +463,6 @@ class _Header extends StatelessWidget {
         icon: const Icon(Icons.add, size: 18),
         label: const Text('Add Lead'),
         style: FilledButton.styleFrom(
-          backgroundColor: teal,
-          foregroundColor: AppThemes.current.bgColor,
           minimumSize: const Size(0, 44),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
         ),
@@ -478,6 +470,8 @@ class _Header extends StatelessWidget {
     ]);
   }
 }
+
+// ------------------------------------------------------------------- hero
 
 class _Hero extends StatelessWidget {
   const _Hero({required this.name, required this.p, required this.target, required this.period});
@@ -494,38 +488,20 @@ class _Hero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = AppThemes.current;
+    final tt = theme.textTheme;
     final avatar = p['avatar_url']?.toString();
     final code = p['employee_code']?.toString();
     final desg = p['designation']?.toString() ?? 'Sales Executive';
     final w = MediaQuery.of(context).size.width;
 
-    final isDark = AppThemes.current.isDark;
-    final teal = AppThemes.current.tealHighlight;
-    final bg = AppThemes.current.bgColor;
-
-    final heroTextColor = isDark ? AppThemes.current.textMain : bg;
-    final heroSubColor = isDark ? AppThemes.current.textMain70 : bg.withValues(alpha: 0.7);
-
-    final right = Row(mainAxisSize: MainAxisSize.min, children: [
-      _heroStat('Rs. ${fmtNum(target)}', 'Monthly target', heroTextColor, heroSubColor),
-      const SizedBox(width: 22),
-      _heroStat(period, 'Current period', heroTextColor, heroSubColor),
-    ]);
-
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(17),
-        gradient: LinearGradient(
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-          colors: isDark
-              ? [bg, teal.withValues(alpha: 0.8), teal]
-              : [teal.withValues(alpha: 0.8), teal, teal.withValues(alpha: 0.6)],
-          stops: const [0.0, 0.55, 1.0],
-        ),
+        borderRadius: BorderRadius.circular(14),
+        gradient: theme.blueGrad,
         boxShadow: [
-          BoxShadow(color: teal.withValues(alpha: 0.3), blurRadius: 30, offset: const Offset(0, 14)),
+          BoxShadow(color: theme.blueGrad.colors.first.withValues(alpha: 0.3), blurRadius: 12, offset: const Offset(0, 4)),
         ],
       ),
       child: Flex(
@@ -534,139 +510,96 @@ class _Hero extends StatelessWidget {
         children: [
           Row(mainAxisSize: MainAxisSize.min, children: [
             Container(
-              width: 54, height: 54, alignment: Alignment.center,
+              width: 54,
+              height: 54,
+              alignment: Alignment.center,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(color: heroTextColor.withValues(alpha: 0.5), width: 2),
-                gradient: LinearGradient(colors: [heroTextColor, heroSubColor]),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.5), width: 2),
                 image: (avatar != null && avatar.isNotEmpty) ? DecorationImage(image: NetworkImage(avatar), fit: BoxFit.cover) : null,
               ),
-              child: (avatar != null && avatar.isNotEmpty) ? null : Text(_initials,
-                  style: TextStyle(color: isDark ? bg : AppThemes.current.textMain, fontWeight: FontWeight.w800, fontSize: 17)),
+              child: (avatar != null && avatar.isNotEmpty)
+                  ? null
+                  : Text(_initials, style: tt.titleLarge?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
             ),
             const SizedBox(width: 14),
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(name, style: TextStyle(color: heroTextColor, fontSize: 20, fontWeight: FontWeight.w800)),
+              Text(name, style: tt.headlineSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
               const SizedBox(height: 2),
-              Text([desg, if (code != null && code.isNotEmpty) code].join(' · '),
-                  style: TextStyle(color: heroSubColor, fontSize: 12)),
+              Text(
+                [desg, if (code != null && code.isNotEmpty) code].join(' · '),
+                style: tt.bodySmall?.copyWith(color: Colors.white.withValues(alpha: 0.8)),
+              ),
             ]),
           ]),
           if (w >= 700) const Spacer() else const SizedBox(height: 14),
-          right,
+          Row(
+            children: [
+              _heroStat(_short(target), 'Monthly target', tt),
+              const SizedBox(width: 22),
+              _heroStat(period, 'Current period', tt),
+            ],
+          ),
         ],
       ),
     );
   }
 
-  Widget _heroStat(String v, String l, Color textColor, Color subColor) =>
-      Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        Text(v, style: TextStyle(color: textColor, fontSize: 17, fontWeight: FontWeight.w800)),
-        Text(l, style: TextStyle(color: subColor, fontSize: 11)),
-      ]);
+  Widget _heroStat(String v, String l, TextTheme tt) => Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+    Text(v, style: tt.titleLarge?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
+    Text(l, style: tt.labelSmall?.copyWith(color: Colors.white.withValues(alpha: 0.8))),
+  ]);
 }
 
 // ------------------------------------------------------------- stat cards
 
 class _StatDef {
-  _StatDef(this.title, this.value, this.sub, this.glyph, this.color, this.tab, {this.filter, this.money = false});
+  _StatDef(this.title, this.value, this.sub, this.icon, this.tab, {this.filter, this.money = false});
   final String title;
   final num value;
   final String sub;
-  final String glyph;
-  final Color color;
+  final IconData icon;
   final String tab;
   final String? filter;
   final bool money;
 }
 
-class _StatGrid extends StatelessWidget {
+class _StatGrid extends ConsumerWidget {
   const _StatGrid({required this.stats});
   final List<_StatDef> stats;
 
   @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, c) {
-      final cols = c.maxWidth >= 800 ? 4 : (c.maxWidth >= 450 ? 2 : 1);
-      const gap = 14.0;
-      final w = (c.maxWidth - gap * (cols - 1)) / cols;
-      return Wrap(spacing: gap, runSpacing: gap, children: [
-        for (var i = 0; i < stats.length; i++)
-          SizedBox(
-            width: w,
-            child: Reveal(delay: Duration(milliseconds: 160 + i * 70), child: _StatCard(def: stats[i])),
-          ),
-      ]);
-    });
-  }
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(themeModeProvider);
+    final theme = AppThemes.current;
+    final gradients = [theme.blueGrad, theme.greenGrad, theme.purpleGrad, theme.orangeGrad];
 
-class _StatCard extends StatelessWidget {
-  const _StatCard({required this.def});
-  final _StatDef def;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final cols = width >= 900 ? 4 : (width >= 500 ? 2 : 1);
+        const spacing = 14.0;
+        final cardWidth = (width - spacing * (cols - 1)) / cols;
 
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = AppThemes.current.isDark;
-    final teal = AppThemes.current.tealHighlight;
-    final glass = AppThemes.current.glassBg;
-    final textMain = AppThemes.current.textMain;
-    final textMuted = AppThemes.current.textMuted;
-
-    return TiltCard(
-      padding: EdgeInsets.zero,
-      onTap: () => NavBus.open(def.tab, filter: def.filter),
-      child: Container(
-        decoration: BoxDecoration(
-          color: glass,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppThemes.current.borderColor),
-        ),
-        child: Stack(children: [
-          Positioned(
-            right: -22, top: -22,
-            child: Container(
-              width: 96, height: 96,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(colors: [
-                  def.color.withValues(alpha: isDark ? 0.30 : 0.22),
-                  def.color.withValues(alpha: 0.0),
-                ]),
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: [
+            for (var i = 0; i < stats.length; i++)
+              SizedBox(
+                width: cardWidth,
+                child: AppKpiCard(
+                  title: stats[i].title,
+                  value: stats[i].money ? _short(stats[i].value) : fmtNum(stats[i].value),
+                  icon: stats[i].icon,
+                  gradient: gradients[i % gradients.length],
+                  trendText: stats[i].sub,
+                  onTap: () => NavBus.open(stats[i].tab, filter: stats[i].filter),
+                ),
               ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Expanded(
-                  child: Text(def.title, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: textMuted)),
-                ),
-                Container(
-                  width: 28, height: 28, alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: glass,
-                    borderRadius: BorderRadius.circular(9),
-                    border: Border.all(color: AppThemes.current.borderColor),
-                  ),
-                  child: Text(def.glyph,
-                      style: TextStyle(fontSize: 13, color: isDark ? teal : AppThemes.current.tealHighlight,
-                          fontFamilyFallback: _symbolFonts)),
-                ),
-              ]),
-              const SizedBox(height: 12),
-              CountUpText(
-                  value: def.value,
-                  prefix: def.money ? 'Rs. ' : '',
-                  style: TextStyle(fontSize: 32, fontWeight: FontWeight.w900, color: textMain)),
-              const SizedBox(height: 4),
-              Text(def.sub, style: TextStyle(fontSize: 11, color: textMuted)),
-            ]),
-          ),
-        ]),
-      ),
+          ],
+        );
+      },
     );
   }
 }

@@ -1,18 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'; // <-- Direct Supabase ke liye
 
 import '../../config/app_theme.dart';
+import '../../core/widgets/app_card.dart';
 import '../../providers/lead_provider.dart';
-import '../../core/widgets/cyber_background.dart';
-
-// --- DYNAMIC COLORS ---
-Color get _bgColor => AppThemes.current.bgColor;
-Color get _glassBg => AppThemes.current.glassBg;
-Color get _tealHighlight => AppThemes.current.tealHighlight;
-Color get _goldLight => AppThemes.current.goldLight;
-Color get _textMain => AppThemes.current.textMain;
-Color get _textMuted => AppThemes.current.textMuted;
-Color get _borderColor => AppThemes.current.borderColor;
+import '../../providers/theme_provider.dart';
 
 class ApprovalsPage extends ConsumerStatefulWidget {
   const ApprovalsPage({super.key});
@@ -23,15 +16,16 @@ class ApprovalsPage extends ConsumerStatefulWidget {
 
 class _ApprovalsPageState extends ConsumerState<ApprovalsPage> {
   String _selectedFilter = 'All';
-  bool _isCardView = true; // Toggle State
+  bool _isCardView = true;
 
   void _showToast(String msg, {bool isError = false}) {
     if (!mounted) return;
+    final theme = AppThemes.current;
     ScaffoldMessenger.of(context).clearSnackBars();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(msg, style: TextStyle(color: isError ? AppThemes.current.textMain : _bgColor, fontWeight: FontWeight.bold)),
-        backgroundColor: isError ? AppThemes.current.dangerColorAccent : _tealHighlight,
+        content: Text(msg, style: TextStyle(color: isError ? theme.textMain : theme.bgColor, fontWeight: FontWeight.bold)),
+        backgroundColor: isError ? theme.dangerColor : theme.tealHighlight,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
@@ -40,199 +34,222 @@ class _ApprovalsPageState extends ConsumerState<ApprovalsPage> {
 
   @override
   Widget build(BuildContext context) {
+    // Theme change par page rebuild karne ke liye
+    ref.watch(themeModeProvider);
+    final theme = AppThemes.current;
+    final tt = theme.textTheme;
+
     final leadsAsync = ref.watch(leadsStreamProvider);
 
-    return CyberBackground(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        body: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1200),
-            child: leadsAsync.when(
-              loading: () => Center(child: CircularProgressIndicator(color: AppThemes.current.tealHighlight)),
-              error: (err, stack) => Center(child: Text('Error: $err', style: TextStyle(color: _textMain))),
-              data: (allLeads) {
-                final pendingLeads = allLeads.where((l) => l['approval_status'] == 'pending').toList();
+    return Scaffold(
+      backgroundColor: theme.bgColor,
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1200),
+          child: leadsAsync.when(
+            loading: () => Center(child: CircularProgressIndicator(color: theme.tealHighlight)),
+            error: (err, stack) => Center(child: Text('Error: $err', style: tt.bodyLarge?.copyWith(color: theme.dangerColor))),
+            data: (allLeads) {
+              final pendingLeads = allLeads.where((l) => l['approval_status'] == 'pending').toList();
 
-                final mappedApprovals = pendingLeads.map((lead) {
-                  return {
-                    'id': lead['id'],
-                    'title': 'New Lead: ${lead['business_name'] ?? 'Unknown'}',
-                    'category': 'New Lead',
-                    'agent': 'Sales Agent',
-                    'time': 'Just now',
-                    'note': 'Source: ${lead['source'] ?? 'Unknown'}. Phone: ${lead['phone'] ?? 'N/A'}',
-                    'icon': Icons.person_add_alt_1,
-                    'color': AppThemes.current.tealHighlight,
-                    'raw': lead,
-                  };
-                }).toList();
+              final mappedApprovals = pendingLeads.map((lead) {
+                return {
+                  'id': lead['id'],
+                  'title': 'New Lead: ${lead['business_name'] ?? 'Unknown'}',
+                  'category': 'New Lead',
+                  'agent': 'Sales Agent',
+                  'time': 'Just now',
+                  'note': 'Source: ${lead['source'] ?? 'Unknown'}. Phone: ${lead['phone'] ?? 'N/A'}',
+                  'icon': Icons.person_add_alt_1,
+                  'color': theme.tealHighlight,
+                  'raw': lead,
+                };
+              }).toList();
 
-                final filteredList = _selectedFilter == 'All'
-                    ? mappedApprovals
-                    : mappedApprovals.where((a) => a['category'] == _selectedFilter).toList();
+              final filteredList = _selectedFilter == 'All'
+                  ? mappedApprovals
+                  : mappedApprovals.where((a) => a['category'] == _selectedFilter).toList();
 
-                return CustomScrollView(
-                  slivers: [
-                    SliverPadding(
-                      padding: const EdgeInsets.all(24),
-                      sliver: SliverList(
-                        delegate: SliverChildListDelegate([
-                          _buildHeader(),
-                          const SizedBox(height: 24),
-                          _buildStatsGrid(mappedApprovals),
-                          const SizedBox(height: 24),
-                          _buildFilterTabs(mappedApprovals),
+              return SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildHeader(theme),
+                    const SizedBox(height: 24),
+                    _buildStatsGrid(mappedApprovals, theme),
+                    const SizedBox(height: 24),
+                    AppPanel(
+                      title: 'Pending Requests',
+                      headerIcon: Icons.pending_actions,
+                      headerGradient: theme.orangeGrad,
+                      headerTrailing: _buildViewToggle(),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _buildFilterTabs(mappedApprovals, theme),
                           const SizedBox(height: 16),
-                          if (filteredList.isEmpty) _buildEmptyState(),
-                        ]),
+                          if (filteredList.isEmpty)
+                            _buildEmptyState(theme)
+                          else if (_isCardView)
+                            GridView.builder(
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                                maxCrossAxisExtent: 450,
+                                mainAxisExtent: 240,
+                                crossAxisSpacing: 16,
+                                mainAxisSpacing: 16,
+                              ),
+                              itemCount: filteredList.length,
+                              itemBuilder: (context, index) => _buildCardViewItem(filteredList[index], theme),
+                            )
+                          else
+                            Column(
+                              children: [
+                                for (final item in filteredList)
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 16),
+                                    child: _buildListViewItem(item, theme),
+                                  ),
+                              ],
+                            ),
+                        ],
                       ),
                     ),
-
-                    // List / Card View Logic
-                    if (filteredList.isNotEmpty)
-                      _isCardView
-                          ? SliverPadding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
-                        sliver: SliverGrid(
-                          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                            maxCrossAxisExtent: 450,
-                            mainAxisExtent: 240,
-                            crossAxisSpacing: 16,
-                            mainAxisSpacing: 16,
-                          ),
-                          delegate: SliverChildBuilderDelegate(
-                                (context, index) => _buildCardViewItem(filteredList[index]),
-                            childCount: filteredList.length,
-                          ),
-                        ),
-                      )
-                          : SliverPadding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
-                        sliver: SliverList(
-                          delegate: SliverChildBuilderDelegate(
-                                (context, index) => Padding(
-                              padding: const EdgeInsets.only(bottom: 16),
-                              child: _buildListViewItem(filteredList[index]),
-                            ),
-                            childCount: filteredList.length,
-                          ),
-                        ),
-                      ),
-                    const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
                   ],
-                );
-              },
-            ),
+                ),
+              );
+            },
           ),
         ),
       ),
     );
   }
 
-  Widget _buildHeader() {
-    return _GlassCard(
+  // ---------------------------------------------------------------------
+  // HEADER (gradient banner)
+  // ---------------------------------------------------------------------
+  Widget _buildHeader(ThemeModel theme) {
+    final tt = theme.textTheme;
+    return Container(
       padding: const EdgeInsets.all(24),
-      leftBorderColor: _tealHighlight,
+      decoration: BoxDecoration(
+        gradient: theme.blueGrad,
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: [
+          BoxShadow(color: theme.blueGrad.colors.first.withValues(alpha: 0.3), blurRadius: 12, offset: const Offset(0, 4)),
+        ],
+      ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Approvals Inbox', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: _textMain)),
+                Text('Approvals Inbox', style: tt.headlineSmall?.copyWith(color: Colors.white)),
                 const SizedBox(height: 4),
-                Text('Review and action pending requests from your team.', style: TextStyle(color: _textMuted)),
+                Text(
+                  'Review and action pending requests from your team.',
+                  style: tt.bodyMedium?.copyWith(color: Colors.white.withValues(alpha: 0.85)),
+                ),
               ],
             ),
           ),
-
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                decoration: BoxDecoration(
-                  color: _tealHighlight.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: _tealHighlight.withValues(alpha: 0.3)),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.circle, color: AppThemes.current.successColor, size: 12),
-                    const SizedBox(width: 8),
-                    Text('Live Sync Active', style: TextStyle(color: _tealHighlight, fontWeight: FontWeight.bold)),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-
-              Container(
-                decoration: BoxDecoration(
-                  color: _glassBg,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: _borderColor),
-                ),
-                child: Row(
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.view_list, size: 20),
-                      color: !_isCardView ? _tealHighlight : _textMuted,
-                      onPressed: () => setState(() => _isCardView = false),
-                      tooltip: 'List View',
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.grid_view, size: 20),
-                      color: _isCardView ? _tealHighlight : _textMuted,
-                      onPressed: () => setState(() => _isCardView = true),
-                      tooltip: 'Card View',
-                    ),
-                  ],
-                ),
-              ),
-            ],
+          const SizedBox(width: 16),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.circle, color: Color(0xFFA7F3D0), size: 12),
+                const SizedBox(width: 8),
+                Text('Live Sync Active', style: tt.bodyMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.bold)),
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildStatsGrid(List<Map<String, dynamic>> currentApprovals) {
-    int newLeadsCount = currentApprovals.where((a) => a['category'] == 'New Lead').length;
+  // List / Card view toggle (AppPanel header ke andar)
+  Widget _buildViewToggle() {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            icon: const Icon(Icons.view_list, size: 20),
+            color: !_isCardView ? Colors.white : Colors.white.withValues(alpha: 0.55),
+            onPressed: () => setState(() => _isCardView = false),
+            tooltip: 'List View',
+            visualDensity: VisualDensity.compact,
+          ),
+          IconButton(
+            icon: const Icon(Icons.grid_view, size: 20),
+            color: _isCardView ? Colors.white : Colors.white.withValues(alpha: 0.55),
+            onPressed: () => setState(() => _isCardView = true),
+            tooltip: 'Card View',
+            visualDensity: VisualDensity.compact,
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------
+  // KPI CARDS
+  // ---------------------------------------------------------------------
+  Widget _buildStatsGrid(List<Map<String, dynamic>> currentApprovals, ThemeModel theme) {
+    final int newLeadsCount = currentApprovals.where((a) => a['category'] == 'New Lead').length;
 
     return Wrap(
       spacing: 16,
       runSpacing: 16,
       children: [
-        _buildStatCard('Total Pending', '${currentApprovals.length}', 'Needs your attention', _tealHighlight),
-        _buildStatCard('New Leads', '$newLeadsCount', 'Waiting for approval', AppThemes.current.tealHighlight),
-        _buildStatCard('Lead Updates', '0', 'Meeting notes & status', AppThemes.current.goldLight),
-        _buildStatCard('Deals & Payments', '0', 'Verification pending', _goldLight),
+        AppKpiCard(
+          title: 'Total Pending',
+          value: '${currentApprovals.length}',
+          icon: Icons.pending_actions,
+          gradient: theme.blueGrad,
+        ),
+        AppKpiCard(
+          title: 'New Leads',
+          value: '$newLeadsCount',
+          icon: Icons.person_add_alt_1,
+          gradient: theme.greenGrad,
+        ),
+        AppKpiCard(
+          title: 'Lead Updates',
+          value: '0',
+          icon: Icons.edit_note,
+          gradient: theme.orangeGrad,
+        ),
+        AppKpiCard(
+          title: 'Deals & Payments',
+          value: '0',
+          icon: Icons.payments_outlined,
+          gradient: theme.purpleGrad,
+        ),
       ],
     );
   }
 
-  Widget _buildStatCard(String title, String count, String subtitle, Color borderColor) {
-    return SizedBox(
-      width: 220,
-      child: _GlassCard(
-        padding: const EdgeInsets.all(20),
-        leftBorderColor: borderColor,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title.toUpperCase(), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: _textMuted, letterSpacing: 1.0)),
-            const SizedBox(height: 8),
-            Text(count, style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: _textMain)),
-            const SizedBox(height: 4),
-            Text(subtitle, style: TextStyle(fontSize: 12, color: borderColor.withValues(alpha: 0.8), fontWeight: FontWeight.w500)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFilterTabs(List<Map<String, dynamic>> currentApprovals) {
+  // ---------------------------------------------------------------------
+  // FILTER TABS
+  // ---------------------------------------------------------------------
+  Widget _buildFilterTabs(List<Map<String, dynamic>> currentApprovals, ThemeModel theme) {
+    final tt = theme.textTheme;
     final filters = ['All', 'New Lead', 'Lead Update', 'Quotation', 'Payment'];
     return Wrap(
       spacing: 8,
@@ -246,16 +263,15 @@ class _ApprovalsPageState extends ConsumerState<ApprovalsPage> {
             duration: const Duration(milliseconds: 200),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             decoration: BoxDecoration(
-              color: isActive ? _tealHighlight : _glassBg,
+              color: isActive ? theme.tealHighlight : theme.surfaceSubtle,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: isActive ? _tealHighlight : _borderColor),
+              border: Border.all(color: isActive ? theme.tealHighlight : theme.borderColor),
             ),
             child: Text(
               f == 'All' ? 'All Requests (${currentApprovals.length})' : f,
-              style: TextStyle(
-                color: isActive ? _bgColor : _textMuted,
+              style: tt.bodyMedium?.copyWith(
+                color: isActive ? Colors.white : theme.textMuted,
                 fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
-                fontSize: 13,
               ),
             ),
           ),
@@ -264,18 +280,24 @@ class _ApprovalsPageState extends ConsumerState<ApprovalsPage> {
     );
   }
 
-  Widget _buildCardViewItem(Map<String, dynamic> a) {
+  // ---------------------------------------------------------------------
+  // CARD VIEW ITEM
+  // ---------------------------------------------------------------------
+  Widget _buildCardViewItem(Map<String, dynamic> a, ThemeModel theme) {
+    final tt = theme.textTheme;
     final Color cardColor = a['color'] as Color;
 
-    return _GlassCard(
+    return GlassCard(
       padding: const EdgeInsets.all(20),
+      color: theme.surfaceSubtle,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Container(
-                width: 40, height: 40,
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
                   color: cardColor.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(10),
@@ -288,8 +310,8 @@ class _ApprovalsPageState extends ConsumerState<ApprovalsPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(a['title'], style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: _textMain), maxLines: 1, overflow: TextOverflow.ellipsis),
-                    Text('By ${a['agent']} • ${a['time']}', style: TextStyle(fontSize: 11, color: _textMuted)),
+                    Text(a['title'], style: tt.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    Text('By ${a['agent']} • ${a['time']}', style: tt.labelSmall),
                   ],
                 ),
               ),
@@ -300,7 +322,7 @@ class _ApprovalsPageState extends ConsumerState<ApprovalsPage> {
                   borderRadius: BorderRadius.circular(4),
                   border: Border.all(color: cardColor.withValues(alpha: 0.3)),
                 ),
-                child: Text(a['category'], style: TextStyle(fontSize: 9, color: cardColor, fontWeight: FontWeight.w600)),
+                child: Text(a['category'], style: tt.labelSmall?.copyWith(color: cardColor)),
               ),
             ],
           ),
@@ -308,8 +330,12 @@ class _ApprovalsPageState extends ConsumerState<ApprovalsPage> {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: _bgColor.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(6), border: Border.all(color: _borderColor)),
-            child: Text(a['note'], style: TextStyle(fontSize: 12, color: _textMain), maxLines: 2, overflow: TextOverflow.ellipsis),
+            decoration: BoxDecoration(
+              color: theme.glassBg,
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: theme.borderColor),
+            ),
+            child: Text(a['note'], style: tt.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis),
           ),
           const Spacer(),
           Row(
@@ -318,23 +344,23 @@ class _ApprovalsPageState extends ConsumerState<ApprovalsPage> {
               OutlinedButton(
                 onPressed: () => _showActionModal('Reject', a),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: AppThemes.current.dangerColorAccent,
-                  side: BorderSide(color: AppThemes.current.dangerColorAccent),
+                  foregroundColor: theme.dangerColor,
+                  side: BorderSide(color: theme.dangerColor),
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   minimumSize: Size.zero,
                 ),
-                child: const Text('Reject', style: TextStyle(fontSize: 12)),
+                child: const Text('Reject'),
               ),
               const SizedBox(width: 8),
               ElevatedButton(
                 onPressed: () => _showActionModal('Approve', a),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _tealHighlight,
-                  foregroundColor: _bgColor,
+                  backgroundColor: theme.tealHighlight,
+                  foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   minimumSize: Size.zero,
                 ),
-                child: const Text('Approve', style: TextStyle(fontSize: 12)),
+                child: const Text('Approve'),
               ),
             ],
           ),
@@ -343,19 +369,25 @@ class _ApprovalsPageState extends ConsumerState<ApprovalsPage> {
     );
   }
 
-  Widget _buildListViewItem(Map<String, dynamic> a) {
+  // ---------------------------------------------------------------------
+  // LIST VIEW ITEM
+  // ---------------------------------------------------------------------
+  Widget _buildListViewItem(Map<String, dynamic> a, ThemeModel theme) {
+    final tt = theme.textTheme;
     final Color cardColor = a['color'] as Color;
 
-    return _GlassCard(
+    return GlassCard(
       padding: const EdgeInsets.all(20),
+      color: theme.surfaceSubtle,
       child: LayoutBuilder(builder: (context, constraints) {
         final isWide = constraints.maxWidth > 700;
 
-        Widget content = Row(
+        final Widget content = Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              width: 48, height: 48,
+              width: 48,
+              height: 48,
               decoration: BoxDecoration(
                 color: cardColor.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(12),
@@ -370,7 +402,7 @@ class _ApprovalsPageState extends ConsumerState<ApprovalsPage> {
                 children: [
                   Row(
                     children: [
-                      Flexible(child: Text(a['title'], style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: _textMain))),
+                      Flexible(child: Text(a['title'], style: tt.titleMedium)),
                       const SizedBox(width: 12),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -379,17 +411,21 @@ class _ApprovalsPageState extends ConsumerState<ApprovalsPage> {
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(color: cardColor.withValues(alpha: 0.3)),
                         ),
-                        child: Text(a['category'], style: TextStyle(fontSize: 10, color: cardColor, fontWeight: FontWeight.w600)),
+                        child: Text(a['category'], style: tt.labelSmall?.copyWith(color: cardColor)),
                       ),
                     ],
                   ),
                   const SizedBox(height: 4),
-                  Text('Requested by ${a['agent']} • ${a['time']}', style: TextStyle(fontSize: 12, color: _textMuted)),
+                  Text('Requested by ${a['agent']} • ${a['time']}', style: tt.bodySmall),
                   const SizedBox(height: 12),
                   Container(
                     padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(color: _bgColor.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(6), border: Border.all(color: _borderColor)),
-                    child: Text(a['note'], style: TextStyle(fontSize: 12, color: _textMain)),
+                    decoration: BoxDecoration(
+                      color: theme.glassBg,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: theme.borderColor),
+                    ),
+                    child: Text(a['note'], style: tt.bodySmall),
                   ),
                 ],
               ),
@@ -397,20 +433,20 @@ class _ApprovalsPageState extends ConsumerState<ApprovalsPage> {
           ],
         );
 
-        Widget buttons = Row(
+        final Widget buttons = Row(
           mainAxisAlignment: isWide ? MainAxisAlignment.end : MainAxisAlignment.start,
           children: [
             ElevatedButton(
               onPressed: () => _showActionModal('Approve', a),
-              style: ElevatedButton.styleFrom(backgroundColor: _tealHighlight, foregroundColor: _bgColor),
+              style: ElevatedButton.styleFrom(backgroundColor: theme.tealHighlight, foregroundColor: Colors.white),
               child: const Text('Approve'),
             ),
             const SizedBox(width: 8),
             OutlinedButton(
               onPressed: () => _showActionModal('Reject', a),
               style: OutlinedButton.styleFrom(
-                foregroundColor: AppThemes.current.dangerColorAccent,
-                side: BorderSide(color: AppThemes.current.dangerColorAccent),
+                foregroundColor: theme.dangerColor,
+                side: BorderSide(color: theme.dangerColor),
               ),
               child: const Text('Reject'),
             ),
@@ -418,75 +454,78 @@ class _ApprovalsPageState extends ConsumerState<ApprovalsPage> {
         );
 
         return isWide
-            ? Row(children: [Expanded(child: content), buttons])
+            ? Row(children: [Expanded(child: content), const SizedBox(width: 16), buttons])
             : Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              content,
-              const SizedBox(height: 16),
-              Divider(color: AppThemes.current.textMain24),
-              buttons
-            ]
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            content,
+            const SizedBox(height: 16),
+            Divider(color: theme.borderColor),
+            buttons,
+          ],
         );
       }),
     );
   }
 
-  Widget _buildEmptyState() {
+  // ---------------------------------------------------------------------
+  // EMPTY STATE
+  // ---------------------------------------------------------------------
+  Widget _buildEmptyState(ThemeModel theme) {
+    final tt = theme.textTheme;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(40),
         child: Column(
           children: [
-            Icon(Icons.inbox, size: 60, color: _textMuted),
+            Icon(Icons.inbox, size: 60, color: theme.textMuted),
             const SizedBox(height: 16),
-            Text('No approvals match this filter.', style: TextStyle(color: _textMuted, fontSize: 16)),
+            Text('No approvals match this filter.', style: tt.bodyLarge),
           ],
         ),
       ),
     );
   }
 
-  // --- FIXED: Action Modal (Width & Brackets) ---
+  // ---------------------------------------------------------------------
+  // ACTION DIALOG
+  // ---------------------------------------------------------------------
   void _showActionModal(String action, Map<String, dynamic> item) {
     final noteController = TextEditingController();
+    final theme = AppThemes.current;
+    final tt = theme.textTheme;
+
     showDialog(
       context: context,
       builder: (ctx) => Dialog(
         backgroundColor: Colors.transparent,
         insetPadding: const EdgeInsets.all(16),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 450), // YAHAN WIDTH FIX KI HAI
-          child: _GlassCard(
+          constraints: const BoxConstraints(maxWidth: 450),
+          child: GlassCard(
             padding: const EdgeInsets.all(24),
-            leftBorderColor: _tealHighlight,
+            leftBorderColor: theme.tealHighlight,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('$action Request', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: _textMain)),
+                Text('$action Request', style: tt.headlineSmall),
                 const SizedBox(height: 8),
-                Text('Processing item: ${item['title']}', style: TextStyle(fontSize: 13, color: _textMuted)),
+                Text('Processing item: ${item['title']}', style: tt.bodySmall),
                 const SizedBox(height: 16),
                 TextField(
                   controller: noteController,
                   maxLines: 3,
-                  style: TextStyle(color: _textMain),
+                  style: tt.bodyMedium,
                   decoration: InputDecoration(
                     hintText: action == 'Reject' ? 'Please provide a reason (Required)' : 'Add optional note...',
-                    hintStyle: TextStyle(color: _textMuted.withValues(alpha: 0.5)),
-                    filled: true,
-                    fillColor: _bgColor.withValues(alpha: 0.8),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: _borderColor)),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: _borderColor)),
-                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: _tealHighlight)),
                   ),
                 ),
                 const SizedBox(height: 24),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Cancel', style: TextStyle(color: _textMuted))),
+                    TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
                     const SizedBox(width: 8),
                     ElevatedButton(
                       onPressed: () async {
@@ -496,18 +535,18 @@ class _ApprovalsPageState extends ConsumerState<ApprovalsPage> {
                         }
                         Navigator.pop(ctx);
 
+                        // Direct Supabase RPC Call (Bina Service ke)
                         try {
-                          await ref.read(leadServiceProvider).updateApprovalStatus(
-                            leadId: item['raw']['id'],
-                            status: action == 'Approve' ? 'approved' : 'rejected',
-                            note: noteController.text.trim().isEmpty ? null : noteController.text.trim(),
-                          );
+                          await Supabase.instance.client.rpc('decide_lead', params: {
+                            'p_id': item['raw']['id'],
+                            'p_approve': action == 'Approve',
+                            'p_note': noteController.text.trim().isEmpty ? null : noteController.text.trim(),
+                          });
                           _showToast('$action confirmed successfully!');
                         } catch (e) {
                           _showToast('Error: $e', isError: true);
                         }
                       },
-                      style: ElevatedButton.styleFrom(backgroundColor: _tealHighlight, foregroundColor: _bgColor),
                       child: const Text('Confirm Action'),
                     ),
                   ],
@@ -515,46 +554,6 @@ class _ApprovalsPageState extends ConsumerState<ApprovalsPage> {
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-// --- PERMANENT FIXED Glass Card Widget ---
-class _GlassCard extends StatelessWidget {
-  final Widget child;
-  final EdgeInsets padding;
-  final Color? leftBorderColor;
-
-  const _GlassCard({required this.child, this.padding = EdgeInsets.zero, this.leftBorderColor});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: _glassBg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _borderColor),
-        boxShadow: [
-          BoxShadow(color: _tealHighlight.withValues(alpha: 0.05), blurRadius: 20, offset: const Offset(0, 5)),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (leftBorderColor != null)
-              Container(width: 4, color: leftBorderColor),
-            Expanded(
-              child: Padding(
-                padding: padding,
-                child: child,
-              ),
-            ),
-          ],
         ),
       ),
     );

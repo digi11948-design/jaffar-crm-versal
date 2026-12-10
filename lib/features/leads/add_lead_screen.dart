@@ -6,9 +6,9 @@ import '../../config/app_theme.dart';
 import '../../core/constants/locations.dart';
 import '../../core/helpers/format.dart';
 import '../../core/widgets/picker_field.dart';
-import '../../providers/lead_providers.dart';
+import '../../providers/lead_provider.dart';
+import '../../providers/theme_provider.dart';
 
-/// Add lead form.
 class AddLeadScreen extends ConsumerStatefulWidget {
   const AddLeadScreen({super.key, required this.canAssign});
   final bool canAssign;
@@ -18,34 +18,16 @@ class AddLeadScreen extends ConsumerStatefulWidget {
 }
 
 class _SocialRow {
-  _SocialRow([this.platform = 'Facebook']);
+  _SocialRow() : platform = 'Facebook';
   String platform;
   final TextEditingController link = TextEditingController();
 }
 
 class _AddLeadScreenState extends ConsumerState<AddLeadScreen> {
-  static const _platforms = [
-    'Facebook',
-    'Instagram',
-    'LinkedIn',
-    'TikTok',
-    'X',
-    'YouTube',
-    'Other',
-  ];
+  static const _platforms = ['Facebook', 'Instagram', 'LinkedIn', 'TikTok', 'X', 'YouTube', 'Other'];
 
-  static const _interest = {
-    'hot': 'Very interested',
-    'warm': 'Interested',
-    'cold': 'Not sure',
-  };
-
-  static const _priorities = {
-    'low': 'Low',
-    'medium': 'Medium',
-    'high': 'High',
-    'urgent': 'Urgent',
-  };
+  static const _interest = {'hot': 'Very interested', 'warm': 'Interested', 'cold': 'Not sure'};
+  static const _priorities = {'low': 'Low', 'medium': 'Medium', 'high': 'High', 'urgent': 'Urgent'};
 
   final _form = GlobalKey<FormState>();
   final _business = TextEditingController();
@@ -70,10 +52,7 @@ class _AddLeadScreenState extends ConsumerState<AddLeadScreen> {
 
   @override
   void dispose() {
-    for (final c in [
-      _business, _contact, _phone, _whatsapp, _email,
-      _website, _address, _category, _notes,
-    ]) {
+    for (final c in [_business, _contact, _phone, _whatsapp, _email, _website, _address, _category, _notes]) {
       c.dispose();
     }
     for (final r in _social) {
@@ -105,18 +84,20 @@ class _AddLeadScreenState extends ConsumerState<AddLeadScreen> {
   }
 
   Future<bool> _confirmDuplicate(List<dynamic> dups) async {
+    final theme = AppThemes.current;
+    final tt = theme.textTheme;
     final go = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppThemes.current.glassBg,
-        title: Text('Possible duplicate', style: TextStyle(color: AppThemes.current.textMain)),
+        backgroundColor: theme.glassBg,
+        title: Text('Possible duplicate', style: tt.titleLarge),
         content: SizedBox(
           width: 420,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('A lead with the same phone or email already exists:', style: TextStyle(color: AppThemes.current.textMuted)),
+              Text('A lead with the same phone or email already exists:', style: tt.bodyMedium),
               const SizedBox(height: 12),
               for (final d in dups)
                 Padding(
@@ -125,24 +106,16 @@ class _AddLeadScreenState extends ConsumerState<AddLeadScreen> {
                       '${asMap(d)['lead_code']}  •  ${asMap(d)['business_name']}'
                           '  •  ${humanize(asMap(d)['status'].toString())}'
                           '  •  ${asMap(d)['owner_name'] ?? 'Unassigned'}',
-                      style: TextStyle(color: AppThemes.current.textMain)),
+                      style: tt.bodyMedium),
                 ),
               const SizedBox(height: 8),
-              Text('Do you still want to save this lead?', style: TextStyle(color: AppThemes.current.textMuted)),
+              Text('Do you still want to save this lead?', style: tt.bodyMedium),
             ],
           ),
         ),
         actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text('Cancel', style: TextStyle(color: AppThemes.current.textMuted))),
-          FilledButton(
-              style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 44),
-                  backgroundColor: AppThemes.current.tealHighlight,
-                  foregroundColor: AppThemes.current.bgColor),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Save anyway')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save anyway')),
         ],
       ),
     );
@@ -152,16 +125,11 @@ class _AddLeadScreenState extends ConsumerState<AddLeadScreen> {
   Future<void> _save() async {
     if (_saving) return;
     if (!(_form.currentState?.validate() ?? false)) return;
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
+    setState(() { _saving = true; _error = null; });
     final db = Supabase.instance.client;
     try {
       final dups = await db.rpc('find_duplicate_leads', params: {
-        'p_phone': _n(_phone),
-        'p_email': _n(_email),
-        'p_whatsapp': _n(_whatsapp),
+        'p_phone': _n(_phone), 'p_email': _n(_email), 'p_whatsapp': _n(_whatsapp),
       });
       if (dups is List && dups.isNotEmpty) {
         final go = await _confirmDuplicate(dups);
@@ -202,31 +170,47 @@ class _AddLeadScreenState extends ConsumerState<AddLeadScreen> {
     }
   }
 
-  InputDecoration _inputDec({String? label, String? hint, IconData? icon}) {
-    return InputDecoration(
-      labelText: label,
-      hintText: hint,
-      labelStyle: TextStyle(color: AppThemes.current.textMuted),
-      hintStyle: TextStyle(color: AppThemes.current.textMuted.withValues(alpha: 0.5)),
-      prefixIcon: icon == null ? null : Icon(icon, color: AppThemes.current.textMuted),
-      filled: true,
-      fillColor: AppThemes.current.bgColor.withValues(alpha: 0.5),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide(color: AppThemes.current.borderColor),
+  // ---------------------------------------------------------------- UI helpers
+
+  Widget _buildHeader(ThemeModel theme) {
+    final tt = theme.textTheme;
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        gradient: theme.blueGrad,
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: [
+          BoxShadow(
+            color: theme.blueGrad.colors.first.withValues(alpha: 0.3),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide(color: AppThemes.current.tealHighlight),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Add lead', style: tt.headlineMedium?.copyWith(color: Colors.white)),
+          const SizedBox(height: 4),
+          Text(
+            widget.canAssign
+                ? 'Create a new lead and optionally assign it to a sales agent'
+                : 'Create a new lead - it will be sent for approval',
+            style: tt.bodyMedium?.copyWith(color: Colors.white.withValues(alpha: 0.85)),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _field(TextEditingController c, String label,
-      {IconData? icon,
+  Widget _field(
+      TextEditingController c,
+      String label, {
+        IconData? icon,
         TextInputType? type,
         int lines = 1,
-        String? Function(String?)? validator}) {
+        String? Function(String?)? validator,
+      }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: TextFormField(
@@ -235,22 +219,15 @@ class _AddLeadScreenState extends ConsumerState<AddLeadScreen> {
         maxLines: lines,
         enabled: !_saving,
         validator: validator,
-        style: TextStyle(color: AppThemes.current.textMain),
-        decoration: _inputDec(label: label, icon: icon),
+        decoration: InputDecoration(
+          labelText: label,
+          prefixIcon: icon == null ? null : Icon(icon),
+        ),
       ),
     );
   }
 
-  Widget _section(String t) => Padding(
-    padding: const EdgeInsets.only(top: 16, bottom: 10),
-    child: Text(t,
-        style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-            color: AppThemes.current.tealHighlight)),
-  );
-
-  Widget _socialSection() {
+  Widget _socialSection(ThemeModel theme) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -265,17 +242,10 @@ class _AddLeadScreenState extends ConsumerState<AddLeadScreen> {
                   child: DropdownButtonFormField<String>(
                     initialValue: _social[i].platform,
                     isExpanded: true,
-                    dropdownColor: AppThemes.current.glassBg,
-                    style: TextStyle(color: AppThemes.current.textMain),
-                    decoration: _inputDec(label: 'Platform'),
-                    items: [
-                      for (final p in _platforms)
-                        DropdownMenuItem(value: p, child: Text(p)),
-                    ],
-                    onChanged: _saving
-                        ? null
-                        : (v) => setState(
-                            () => _social[i].platform = v ?? _social[i].platform),
+                    dropdownColor: theme.glassBg,
+                    decoration: const InputDecoration(labelText: 'Platform'),
+                    items: [for (final p in _platforms) DropdownMenuItem(value: p, child: Text(p))],
+                    onChanged: _saving ? null : (v) => setState(() => _social[i].platform = v ?? _social[i].platform),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -284,20 +254,14 @@ class _AddLeadScreenState extends ConsumerState<AddLeadScreen> {
                     controller: _social[i].link,
                     keyboardType: TextInputType.url,
                     enabled: !_saving,
-                    style: TextStyle(color: AppThemes.current.textMain),
-                    decoration: _inputDec(label: 'Link', hint: 'https://'),
+                    decoration: const InputDecoration(labelText: 'Link', hintText: 'https://'),
                   ),
                 ),
                 if (_social.length > 1)
                   IconButton(
                     tooltip: 'Remove',
-                    onPressed: _saving
-                        ? null
-                        : () => setState(() {
-                      _social[i].link.dispose();
-                      _social.removeAt(i);
-                    }),
-                    icon: Icon(Icons.close, color: AppThemes.current.textMuted),
+                    onPressed: _saving ? null : () => setState(() { _social[i].link.dispose(); _social.removeAt(i); }),
+                    icon: Icon(Icons.close, color: theme.textMuted),
                   ),
               ],
             ),
@@ -306,189 +270,275 @@ class _AddLeadScreenState extends ConsumerState<AddLeadScreen> {
           alignment: Alignment.centerLeft,
           child: TextButton.icon(
             onPressed: _saving ? null : () => setState(() => _social.add(_SocialRow())),
-            icon: Icon(Icons.add, color: AppThemes.current.tealHighlight),
-            label: Text('Add another link', style: TextStyle(color: AppThemes.current.tealHighlight)),
+            icon: const Icon(Icons.add),
+            label: const Text('Add another link'),
           ),
         ),
-        const SizedBox(height: 8),
       ],
     );
   }
 
+  Widget _businessPanel(ThemeModel theme) {
+    return AppPanel(
+      title: 'Business',
+      headerIcon: Icons.business_outlined,
+      headerGradient: theme.blueGrad,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            _field(_business, 'Business name *',
+                icon: Icons.business_outlined,
+                validator: (v) => (v == null || v.trim().isEmpty) ? 'Business name is required' : null),
+            _field(_contact, 'Contact person', icon: Icons.person_outline),
+            _field(_category, 'Business category', icon: Icons.category_outlined),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _contactPanel(ThemeModel theme) {
+    return AppPanel(
+      title: 'Contact',
+      headerIcon: Icons.contact_phone_outlined,
+      headerGradient: theme.greenGrad,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            _field(_phone, 'Phone', icon: Icons.phone_outlined, type: TextInputType.phone),
+            _field(_whatsapp, 'WhatsApp', icon: Icons.chat_outlined, type: TextInputType.phone),
+            _field(_email, 'Email', icon: Icons.mail_outline, type: TextInputType.emailAddress, validator: (v) {
+              final t = v?.trim() ?? '';
+              if (t.isEmpty) return null;
+              return t.contains('@') && t.contains('.') ? null : 'Enter a valid email';
+            }),
+            _field(_website, 'Website', icon: Icons.language, type: TextInputType.url),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _socialPanel(ThemeModel theme) {
+    return AppPanel(
+      title: 'Social links',
+      headerIcon: Icons.share_outlined,
+      headerGradient: theme.purpleGrad,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: _socialSection(theme),
+      ),
+    );
+  }
+
+  Widget _locationPanel(ThemeModel theme) {
+    return AppPanel(
+      title: 'Location',
+      headerIcon: Icons.location_on_outlined,
+      headerGradient: theme.orangeGrad,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: PickerField(
+                label: 'Country',
+                icon: Icons.public,
+                value: _country,
+                options: Locations.countries,
+                allowManual: true,
+                enabled: !_saving,
+                onChanged: (v) => setState(() { if (v != _country) _city = null; _country = v; }),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: PickerField(
+                label: 'City',
+                icon: Icons.location_city_outlined,
+                value: _city,
+                options: Locations.citiesOf(_country),
+                allowManual: true,
+                enabled: !_saving && _country != null,
+                hint: _country == null ? 'Choose a country first' : 'Select',
+                onChanged: (v) => setState(() => _city = v),
+              ),
+            ),
+            _field(_address, 'House, street, area', icon: Icons.place_outlined, lines: 2),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _detailsPanel(ThemeModel theme, AsyncValue<dynamic> agents) {
+    final tt = theme.textTheme;
+    return AppPanel(
+      title: 'Lead details',
+      headerIcon: Icons.assignment_outlined,
+      headerGradient: theme.blueGrad,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: DropdownButtonFormField<String?>(
+                initialValue: _interestLevel,
+                isExpanded: true,
+                dropdownColor: theme.glassBg,
+                decoration: const InputDecoration(
+                  labelText: 'Interest level',
+                  prefixIcon: Icon(Icons.favorite_border),
+                ),
+                items: [
+                  const DropdownMenuItem<String?>(value: null, child: Text('Not set')),
+                  for (final e in _interest.entries) DropdownMenuItem<String?>(value: e.key, child: Text(e.value)),
+                ],
+                onChanged: _saving ? null : (v) => setState(() => _interestLevel = v),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: DropdownButtonFormField<String>(
+                initialValue: _priority,
+                isExpanded: true,
+                dropdownColor: theme.glassBg,
+                decoration: const InputDecoration(
+                  labelText: 'Priority',
+                  prefixIcon: Icon(Icons.flag_outlined),
+                ),
+                items: [for (final e in _priorities.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
+                onChanged: _saving ? null : (v) => setState(() => _priority = v ?? _priority),
+              ),
+            ),
+            if (!widget.canAssign)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: DropdownButtonFormField<String>(
+                  initialValue: _source,
+                  isExpanded: true,
+                  dropdownColor: theme.glassBg,
+                  decoration: const InputDecoration(
+                    labelText: 'Lead source',
+                    prefixIcon: Icon(Icons.alt_route),
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: 'self_generated', child: Text('Self generated')),
+                    DropdownMenuItem(value: 'walking', child: Text('Walking lead')),
+                  ],
+                  onChanged: _saving ? null : (v) => setState(() => _source = v ?? _source),
+                ),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: agents.when(
+                  loading: () => LinearProgressIndicator(color: theme.tealHighlight),
+                  error: (e, _) => Text(
+                    'Could not load agents: $e',
+                    style: tt.bodyMedium?.copyWith(color: theme.dangerColor),
+                  ),
+                  data: (list) => DropdownButtonFormField<String?>(
+                    initialValue: _owner,
+                    isExpanded: true,
+                    dropdownColor: theme.glassBg,
+                    decoration: const InputDecoration(
+                      labelText: 'Assign to Sales Agent (optional)',
+                      prefixIcon: Icon(Icons.assignment_ind_outlined),
+                    ),
+                    items: [
+                      const DropdownMenuItem<String?>(value: null, child: Text('Leave unassigned')),
+                      for (final a in list)
+                        DropdownMenuItem<String?>(
+                          value: a['id'] as String,
+                          child: Text(a['full_name'].toString(), overflow: TextOverflow.ellipsis),
+                        ),
+                    ],
+                    onChanged: _saving ? null : (v) => setState(() => _owner = v),
+                  ),
+                ),
+              ),
+            _field(_notes, 'Notes', icon: Icons.notes, lines: 3),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _errorBox(ThemeModel theme) {
+    final tt = theme.textTheme;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: theme.dangerColor.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: theme.dangerColor.withValues(alpha: 0.3)),
+      ),
+      child: Text(_error!, style: tt.bodyMedium?.copyWith(color: theme.dangerColor)),
+    );
+  }
+
+  // ---------------------------------------------------------------- build
+
   @override
   Widget build(BuildContext context) {
+    ref.watch(themeModeProvider);
+    final theme = AppThemes.current;
+    final tt = theme.textTheme;
     final agents = ref.watch(agentsProvider);
+
     return Scaffold(
-      backgroundColor: AppThemes.current.bgColor, // Background Fix
+      backgroundColor: theme.bgColor,
       appBar: AppBar(
-        backgroundColor: AppThemes.current.glassBg, // AppBar Fix
-        iconTheme: IconThemeData(color: AppThemes.current.textMain),
-        title: Text('Add lead', style: TextStyle(color: AppThemes.current.textMain)),
+        backgroundColor: theme.bgColor,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        iconTheme: IconThemeData(color: theme.textMain),
+        title: Text('Add lead', style: tt.titleLarge),
       ),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
+          constraints: const BoxConstraints(maxWidth: 800),
           child: Form(
             key: _form,
-            child: ListView(
-              padding: const EdgeInsets.all(20),
-              children: [
-                _section('Business'),
-                _field(_business, 'Business name *',
-                    icon: Icons.business_outlined,
-                    validator: (v) => (v == null || v.trim().isEmpty)
-                        ? 'Business name is required'
-                        : null),
-                _field(_contact, 'Contact person', icon: Icons.person_outline),
-                _field(_category, 'Business category', icon: Icons.category_outlined),
-
-                _section('Contact'),
-                _field(_phone, 'Phone', icon: Icons.phone_outlined, type: TextInputType.phone),
-                _field(_whatsapp, 'WhatsApp', icon: Icons.chat_outlined, type: TextInputType.phone),
-                _field(_email, 'Email',
-                    icon: Icons.mail_outline,
-                    type: TextInputType.emailAddress,
-                    validator: (v) {
-                      final t = v?.trim() ?? '';
-                      if (t.isEmpty) return null;
-                      return t.contains('@') && t.contains('.')
-                          ? null
-                          : 'Enter a valid email';
-                    }),
-                _field(_website, 'Website', icon: Icons.language, type: TextInputType.url),
-
-                _section('Social links'),
-                _socialSection(),
-
-                _section('Location'),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: PickerField(
-                    label: 'Country',
-                    icon: Icons.public,
-                    value: _country,
-                    options: Locations.countries,
-                    allowManual: true,
-                    enabled: !_saving,
-                    onChanged: (v) => setState(() {
-                      if (v != _country) _city = null;
-                      _country = v;
-                    }),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 96),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildHeader(theme),
+                  const SizedBox(height: 24),
+                  _businessPanel(theme),
+                  const SizedBox(height: 20),
+                  _contactPanel(theme),
+                  const SizedBox(height: 20),
+                  _socialPanel(theme),
+                  const SizedBox(height: 20),
+                  _locationPanel(theme),
+                  const SizedBox(height: 20),
+                  _detailsPanel(theme, agents),
+                  const SizedBox(height: 20),
+                  if (_error != null) ...[
+                    _errorBox(theme),
+                    const SizedBox(height: 16),
+                  ],
+                  FilledButton(
+                    onPressed: _saving ? null : _save,
+                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                    child: _saving
+                        ? const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white),
+                    )
+                        : const Text('Save lead', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: PickerField(
-                    label: 'City',
-                    icon: Icons.location_city_outlined,
-                    value: _city,
-                    options: Locations.citiesOf(_country),
-                    allowManual: true,
-                    enabled: !_saving && _country != null,
-                    hint: _country == null ? 'Choose a country first' : 'Select',
-                    onChanged: (v) => setState(() => _city = v),
-                  ),
-                ),
-                _field(_address, 'House, street, area', icon: Icons.place_outlined, lines: 2),
-
-                _section('Lead details'),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: DropdownButtonFormField<String?>(
-                    initialValue: _interestLevel,
-                    dropdownColor: AppThemes.current.glassBg,
-                    style: TextStyle(color: AppThemes.current.textMain),
-                    decoration: _inputDec(label: 'Interest level', icon: Icons.favorite_border),
-                    items: [
-                      const DropdownMenuItem<String?>(value: null, child: Text('Not set')),
-                      for (final e in _interest.entries)
-                        DropdownMenuItem<String?>(value: e.key, child: Text(e.value)),
-                    ],
-                    onChanged: _saving ? null : (v) => setState(() => _interestLevel = v),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: DropdownButtonFormField<String>(
-                    initialValue: _priority,
-                    dropdownColor: AppThemes.current.glassBg,
-                    style: TextStyle(color: AppThemes.current.textMain),
-                    decoration: _inputDec(label: 'Priority', icon: Icons.flag_outlined),
-                    items: [
-                      for (final e in _priorities.entries)
-                        DropdownMenuItem(value: e.key, child: Text(e.value)),
-                    ],
-                    onChanged: _saving ? null : (v) => setState(() => _priority = v ?? _priority),
-                  ),
-                ),
-                if (!widget.canAssign)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 14),
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _source,
-                      dropdownColor: AppThemes.current.glassBg,
-                      style: TextStyle(color: AppThemes.current.textMain),
-                      decoration: _inputDec(label: 'Lead source', icon: Icons.alt_route),
-                      items: const [
-                        DropdownMenuItem(value: 'self_generated', child: Text('Self generated')),
-                        DropdownMenuItem(value: 'walking', child: Text('Walking lead')),
-                      ],
-                      onChanged: _saving ? null : (v) => setState(() => _source = v ?? _source),
-                    ),
-                  )
-                else
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 14),
-                    child: agents.when(
-                      loading: () => LinearProgressIndicator(color: AppThemes.current.tealHighlight),
-                      error: (e, _) => Text('Could not load agents: $e', style: TextStyle(color: AppThemes.current.dangerColorAccent)),
-                      data: (list) => DropdownButtonFormField<String?>(
-                        initialValue: _owner,
-                        dropdownColor: AppThemes.current.glassBg,
-                        style: TextStyle(color: AppThemes.current.textMain),
-                        decoration: _inputDec(label: 'Assign to Sales Agent (optional)', icon: Icons.assignment_ind_outlined),
-                        items: [
-                          const DropdownMenuItem<String?>(value: null, child: Text('Leave unassigned')),
-                          for (final a in list)
-                            DropdownMenuItem<String?>(
-                                value: a['id'] as String,
-                                child: Text(a['full_name'].toString())),
-                        ],
-                        onChanged: _saving ? null : (v) => setState(() => _owner = v),
-                      ),
-                    ),
-                  ),
-                _field(_notes, 'Notes', icon: Icons.notes, lines: 3),
-
-                if (_error != null)
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 14),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppThemes.current.dangerColorAccent.withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppThemes.current.dangerColorAccent),
-                    ),
-                    child: Text(_error!,
-                        style: TextStyle(color: AppThemes.current.dangerColorAccent)),
-                  ),
-                FilledButton(
-                  onPressed: _saving ? null : _save,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppThemes.current.tealHighlight,
-                    foregroundColor: AppThemes.current.bgColor,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                  ),
-                  child: _saving
-                      ? SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(
-                        strokeWidth: 2.4, color: AppThemes.current.bgColor),
-                  )
-                      : const Text('Save lead', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

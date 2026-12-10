@@ -1,21 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../config/app_theme.dart'; // <-- NAYA IMPORT
+import '../../config/app_theme.dart';
 import '../../core/constants/locations.dart';
 import '../../core/widgets/picker_field.dart';
 import '../../core/widgets/form_kit.dart';
 
 Future<bool?> showAddLeadForm(BuildContext context) =>
     showDialog<bool>(context: context, builder: (_) => const _AddLeadForm());
-
-// --- DYNAMIC COLORS ---
-Color get _bgColor => AppThemes.current.bgColor;
-Color get _glassBg => AppThemes.current.glassBg;
-Color get _tealHighlight => AppThemes.current.tealHighlight;
-Color get _textMain => AppThemes.current.textMain;
-Color get _textMuted => AppThemes.current.textMuted;
-Color get _borderColor => AppThemes.current.borderColor;
 
 class _SocialRow {
   _SocialRow(this.platform, {this.custom = false});
@@ -49,11 +41,7 @@ class _AddLeadFormState extends State<_AddLeadForm> {
     'Walk-in': 'walking',
     'Other': 'self_generated',
   };
-  static const _statuses = {
-    'new': 'New Lead',
-    'contacted': 'Contacted',
-    'interested': 'Interested',
-  };
+  static const _statuses = {'new': 'New Lead', 'contacted': 'Contacted', 'interested': 'Interested'};
 
   final _form = GlobalKey<FormState>();
   final _name = TextEditingController();
@@ -64,8 +52,7 @@ class _AddLeadFormState extends State<_AddLeadForm> {
   final _budget = TextEditingController();
   final _notes = TextEditingController();
   final List<_SocialRow> _social = [
-    for (final p in ['Facebook', 'Instagram', 'LinkedIn', 'Website', 'TikTok', 'YouTube'])
-      _SocialRow(p),
+    for (final p in ['Facebook', 'Instagram', 'LinkedIn', 'Website', 'TikTok', 'YouTube']) _SocialRow(p),
   ];
 
   String? _country = 'Pakistan';
@@ -110,46 +97,76 @@ class _AddLeadFormState extends State<_AddLeadForm> {
     return out;
   }
 
+  // ---------------------------------------------------------------------
+  // DUPLICATE WARNING DIALOG
+  // ---------------------------------------------------------------------
   Future<bool> _confirmDuplicate(List<dynamic> dups) async {
+    final theme = AppThemes.current;
+    final tt = theme.textTheme;
+
     final go = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: _glassBg, // <-- THEME COLOR
-        title: Text('Possible duplicate', style: TextStyle(color: _textMain)), // <-- THEME COLOR
+        backgroundColor: theme.glassBg,
+        title: Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: theme.goldLight),
+            const SizedBox(width: 8),
+            Expanded(child: Text('Possible duplicate', style: tt.titleLarge)),
+          ],
+        ),
         content: SizedBox(
           width: 420,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('A lead with the same phone or email already exists:', style: TextStyle(color: _textMuted)), // <-- THEME COLOR
-              const SizedBox(height: 12),
-              for (final d in dups)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Text(
-                      '${(d as Map)['lead_code']}  •  ${d['business_name']}  •  ${d['owner_name'] ?? 'Unassigned'}',
-                      style: TextStyle(color: _textMain)), // <-- THEME COLOR
-                ),
-              const SizedBox(height: 8),
-              Text('Do you still want to save this lead?', style: TextStyle(color: _textMuted)), // <-- THEME COLOR
-            ],
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('A lead with the same phone or email already exists:', style: tt.bodyMedium),
+                const SizedBox(height: 12),
+                for (final d in dups)
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: theme.surfaceSubtle,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: theme.borderColor),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('${(d as Map)['lead_code']}  •  ${d['business_name']}', style: tt.titleSmall),
+                        const SizedBox(height: 2),
+                        Text('Owner: ${d['owner_name'] ?? 'Unassigned'}', style: tt.bodySmall),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 4),
+                Text('Do you still want to save this lead?', style: tt.bodyMedium),
+              ],
+            ),
           ),
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text('Cancel', style: TextStyle(color: _textMuted))), // <-- THEME COLOR
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text('Cancel', style: TextStyle(color: theme.textMuted)),
+          ),
           FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: _tealHighlight, foregroundColor: _bgColor), // <-- THEME COLOR
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Save anyway')),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Save anyway'),
+          ),
         ],
       ),
     );
     return go == true;
   }
 
+  // ---------------------------------------------------------------------
+  // SAVE (logic pehle jaisa)
+  // ---------------------------------------------------------------------
   Future<void> _save() async {
     if (_saving) return;
     if (!(_form.currentState?.validate() ?? false)) return;
@@ -180,9 +197,7 @@ class _AddLeadFormState extends State<_AddLeadForm> {
       final uid = db.auth.currentUser!.id;
       final person = _name.text.trim();
       final code = kServiceChoices.firstWhere((s) => s.label == _service).code;
-      final row = await db
-          .from('leads')
-          .insert({
+      final row = await db.from('leads').insert({
         'business_name': _n(_company) ?? person,
         'contact_person': person,
         'phone': _n(_phone),
@@ -200,9 +215,7 @@ class _AddLeadFormState extends State<_AddLeadForm> {
         'social_links': _socialMap(),
         'owner_id': uid,
         'created_by': uid,
-      })
-          .select('id')
-          .single();
+      }).select('id').single();
 
       if (_nextFollowup != null) {
         final d = _nextFollowup!;
@@ -226,7 +239,16 @@ class _AddLeadFormState extends State<_AddLeadForm> {
     }
   }
 
+  // ---------------------------------------------------------------------
+  // SOCIAL LINKS SECTION
+  // ---------------------------------------------------------------------
   Widget _socialSection(BuildContext context) {
+    final theme = AppThemes.current;
+    final tt = theme.textTheme;
+
+    // Compact field: baqi decoration (fill, border, focus) app theme se aati hai
+    const dense = EdgeInsets.symmetric(horizontal: 12, vertical: 12);
+
     return labeled(
       context,
       'Social links (platform and URL)',
@@ -240,22 +262,16 @@ class _AddLeadFormState extends State<_AddLeadForm> {
                 child: _social[i].custom
                     ? TextFormField(
                   controller: _social[i].name,
-                  style: TextStyle(color: _textMain), // <-- THEME COLOR
-                  decoration: InputDecoration(
+                  style: tt.bodyMedium,
+                  decoration: const InputDecoration(
                     isDense: true,
+                    contentPadding: dense,
                     hintText: 'Platform',
-                    hintStyle: TextStyle(color: _textMuted), // <-- THEME COLOR
-                    enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: _borderColor)), // <-- THEME COLOR
-                    focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: _tealHighlight)), // <-- THEME COLOR
                   ),
                 )
                     : InputDecorator(
-                  decoration: InputDecoration(
-                    isDense: true,
-                    enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: _borderColor)), // <-- THEME COLOR
-                  ),
-                  child: Text(_social[i].platform,
-                      style: TextStyle(fontSize: 13, color: _textMain)), // <-- THEME COLOR
+                  decoration: const InputDecoration(isDense: true, contentPadding: dense),
+                  child: Text(_social[i].platform, style: tt.bodyMedium),
                 ),
               ),
               const SizedBox(width: 8),
@@ -263,20 +279,18 @@ class _AddLeadFormState extends State<_AddLeadForm> {
                 child: TextFormField(
                   controller: _social[i].link,
                   keyboardType: TextInputType.url,
-                  style: TextStyle(color: _textMain), // <-- THEME COLOR
-                  decoration: InputDecoration(
+                  style: tt.bodyMedium,
+                  decoration: const InputDecoration(
                     isDense: true,
+                    contentPadding: dense,
                     hintText: 'https://profile-or-website-url',
-                    hintStyle: TextStyle(color: _textMuted), // <-- THEME COLOR
-                    enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: _borderColor)), // <-- THEME COLOR
-                    focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: _tealHighlight)), // <-- THEME COLOR
                   ),
                 ),
               ),
               if (_social[i].custom)
                 IconButton(
                   tooltip: 'Remove',
-                  icon: const Icon(Icons.close, size: 18),
+                  icon: Icon(Icons.close, size: 18, color: theme.textMuted),
                   onPressed: () => setState(() {
                     _social[i].dispose();
                     _social.removeAt(i);
@@ -286,20 +300,19 @@ class _AddLeadFormState extends State<_AddLeadForm> {
           ),
         SizedBox(
           width: double.infinity,
-          child: OutlinedButton(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: _tealHighlight,
-              side: BorderSide(color: _borderColor),
-            ),
-            onPressed: () =>
-                setState(() => _social.add(_SocialRow('', custom: true))),
-            child: const Text('+ Add new platform'),
+          child: OutlinedButton.icon(
+            onPressed: () => setState(() => _social.add(_SocialRow('', custom: true))),
+            icon: const Icon(Icons.add, size: 18),
+            label: const Text('Add new platform'),
           ),
         ),
       ]),
     );
   }
 
+  // ---------------------------------------------------------------------
+  // BUILD
+  // ---------------------------------------------------------------------
   @override
   Widget build(BuildContext context) {
     return Form(
@@ -311,117 +324,35 @@ class _AddLeadFormState extends State<_AddLeadForm> {
         onSave: _save,
         children: [
           twoCols(
-            labeled(
-                context,
-                'Client / contact name *',
-                FText(
-                    controller: _name,
-                    validator: (v) => (v == null || v.trim().isEmpty)
-                        ? 'Name is required'
-                        : null)),
-            labeled(
-                context,
-                'Phone *',
-                FText(
-                    controller: _phone,
-                    keyboard: TextInputType.phone,
-                    validator: (v) => (v == null || v.trim().isEmpty)
-                        ? 'Phone is required'
-                        : null)),
+            labeled(context, 'Client / contact name *', FText(controller: _name, validator: (v) => (v == null || v.trim().isEmpty) ? 'Name is required' : null)),
+            labeled(context, 'Phone *', FText(controller: _phone, keyboard: TextInputType.phone, validator: (v) => (v == null || v.trim().isEmpty) ? 'Phone is required' : null)),
           ),
           twoCols(
             labeled(context, 'Company', FText(controller: _company)),
-            labeled(
-                context,
-                'Email',
-                FText(
-                    controller: _email,
-                    keyboard: TextInputType.emailAddress,
-                    validator: (v) {
-                      final t = v?.trim() ?? '';
-                      if (t.isEmpty) return null;
-                      return t.contains('@') && t.contains('.')
-                          ? null
-                          : 'Enter a valid email';
-                    })),
+            labeled(context, 'Email', FText(controller: _email, keyboard: TextInputType.emailAddress, validator: (v) {
+              final t = v?.trim() ?? '';
+              if (t.isEmpty) return null;
+              return t.contains('@') && t.contains('.') ? null : 'Enter a valid email';
+            })),
           ),
           twoCols(
-            labeled(
-              context,
-              'Country',
-              PickerField(
-                label: 'Country',
-                icon: Icons.public,
-                value: _country,
-                options: Locations.countries,
-                allowManual: true,
-                enabled: !_saving,
-                onChanged: (v) => setState(() {
-                  if (v != _country) _city = null;
-                  _country = v;
-                }),
-              ),
-            ),
-            labeled(
-              context,
-              'City',
-              PickerField(
-                label: 'City',
-                icon: Icons.location_city_outlined,
-                value: _city,
-                options: Locations.citiesOf(_country),
-                allowManual: true,
-                enabled: !_saving && _country != null,
-                hint: _country == null ? 'Choose a country first' : 'Select',
-                onChanged: (v) => setState(() => _city = v),
-              ),
-            ),
+            labeled(context, 'Country', PickerField(label: 'Country', icon: Icons.public, value: _country, options: Locations.countries, allowManual: true, enabled: !_saving, onChanged: (v) => setState(() {
+              if (v != _country) _city = null;
+              _country = v;
+            }))),
+            labeled(context, 'City', PickerField(label: 'City', icon: Icons.location_city_outlined, value: _city, options: Locations.citiesOf(_country), allowManual: true, enabled: !_saving && _country != null, hint: _country == null ? 'Choose a country first' : 'Select', onChanged: (v) => setState(() => _city = v))),
           ),
           labeled(context, 'Complete address', FText(controller: _address)),
           twoCols(
-            labeled(
-                context,
-                'Lead source',
-                FDrop<String>(
-                    value: _source,
-                    items: {for (final k in _sources.keys) k: k},
-                    onChanged: (v) => setState(() => _source = v ?? _source))),
-            labeled(
-                context,
-                'Service required',
-                FDrop<String>(
-                    value: _service,
-                    items: {for (final s in kServiceChoices) s.label: s.label},
-                    onChanged: (v) => setState(() => _service = v ?? _service))),
+            labeled(context, 'Lead source', FDrop<String>(value: _source, items: {for (final k in _sources.keys) k: k}, onChanged: (v) => setState(() => _source = v ?? _source))),
+            labeled(context, 'Service required', FDrop<String>(value: _service, items: {for (final s in kServiceChoices) s.label: s.label}, onChanged: (v) => setState(() => _service = v ?? _service))),
           ),
           twoCols(
-            labeled(
-                context,
-                'Lead status',
-                FDrop<String>(
-                    value: _status,
-                    items: _statuses,
-                    onChanged: (v) => setState(() => _status = v ?? _status))),
-            labeled(
-                context,
-                'Budget (PKR)',
-                FText(controller: _budget, keyboard: TextInputType.number)),
+            labeled(context, 'Lead status', FDrop<String>(value: _status, items: _statuses, onChanged: (v) => setState(() => _status = v ?? _status))),
+            labeled(context, 'Budget (PKR)', FText(controller: _budget, keyboard: TextInputType.number)),
           ),
-          labeled(
-            context,
-            'Next follow-up date',
-            Align(
-              alignment: Alignment.centerLeft,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 300),
-                child: DateBox(
-                    value: _nextFollowup,
-                    onChanged: (d) => setState(() => _nextFollowup = d)),
-              ),
-            ),
-          ),
-          labeled(context, 'Notes / requirements',
-              FText(controller: _notes, lines: 3)),
+          labeled(context, 'Next follow-up date', Align(alignment: Alignment.centerLeft, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 300), child: DateBox(value: _nextFollowup, onChanged: (d) => setState(() => _nextFollowup = d))))),
+          labeled(context, 'Notes / requirements', FText(controller: _notes, lines: 3)),
           _socialSection(context),
           const SizedBox(height: 4),
         ],

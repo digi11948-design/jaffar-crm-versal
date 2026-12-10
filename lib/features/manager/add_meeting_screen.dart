@@ -1,18 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../config/app_theme.dart'; // Theme Import
+import '../../config/app_theme.dart';
+import '../../providers/theme_provider.dart';
 
-class AddMeetingScreen extends StatefulWidget {
+class AddMeetingScreen extends ConsumerStatefulWidget {
   const AddMeetingScreen({super.key});
 
   @override
-  State<AddMeetingScreen> createState() => _AddMeetingScreenState();
+  ConsumerState<AddMeetingScreen> createState() => _AddMeetingScreenState();
 }
 
-class _AddMeetingScreenState extends State<AddMeetingScreen> {
+class _AddMeetingScreenState extends ConsumerState<AddMeetingScreen> {
   final _formKey = GlobalKey<FormState>();
 
-  // Controllers
   final _titleController = TextEditingController();
   final _clientController = TextEditingController();
   final _phoneController = TextEditingController();
@@ -38,28 +39,30 @@ class _AddMeetingScreenState extends State<AddMeetingScreen> {
   }
 
   void _saveMeeting() {
+    final theme = AppThemes.current;
     if (_formKey.currentState!.validate()) {
-      // Yahan aap Supabase me save karne ka code likh sakte hain
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-            content: const Text('Meeting Scheduled Successfully!'),
-            backgroundColor: AppThemes.current.tealHighlight
+          content: Text(
+            'Meeting Scheduled Successfully!',
+            style: theme.textTheme.bodyMedium?.copyWith(color: Colors.white),
+          ),
+          backgroundColor: theme.successColor,
         ),
       );
-      Navigator.pop(context, true); // Wapas page par bhej dein
+      Navigator.pop(context, true);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(themeModeProvider);
+    final theme = AppThemes.current;
+    final tt = theme.textTheme;
+
     return Scaffold(
-      backgroundColor: AppThemes.current.bgColor,
-      appBar: AppBar(
-        backgroundColor: AppThemes.current.bgColor,
-        title: Text('Schedule New Meeting', style: TextStyle(color: AppThemes.current.textMain)),
-        iconTheme: IconThemeData(color: AppThemes.current.tealHighlight),
-        elevation: 0,
-      ),
+      backgroundColor: theme.bgColor,
+      appBar: AppBar(title: const Text('Schedule New Meeting')),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 800),
@@ -68,64 +71,75 @@ class _AddMeetingScreenState extends State<AddMeetingScreen> {
             child: Form(
               key: _formKey,
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Header
-                  Text('Meeting Details', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppThemes.current.textMain)),
-                  const SizedBox(height: 8),
-                  Text('Fill in the client details to schedule a meeting.', style: TextStyle(color: AppThemes.current.textMuted)),
-                  const SizedBox(height: 32),
+                  _buildHero(theme, tt),
+                  const SizedBox(height: 24),
 
-                  // Form Fields
-                  _buildTextField('Meeting Title', _titleController, Icons.title, 'e.g. Product Demo'),
-                  const SizedBox(height: 16),
-                  _buildTextField('Client Name', _clientController, Icons.business, 'e.g. Zenith Corp'),
-                  const SizedBox(height: 16),
-                  _buildTextField('Phone Number', _phoneController, Icons.phone, 'e.g. 0301-1234567', keyboardType: TextInputType.phone),
-                  const SizedBox(height: 16),
-
-                  Row(
-                    children: [
-                      Expanded(child: _buildTextField('Date', _dateController, Icons.calendar_today, 'YYYY-MM-DD')),
-                      const SizedBox(width: 16),
-                      Expanded(child: _buildTextField('Time', _timeController, Icons.access_time, 'HH:MM AM/PM')),
-                    ],
+                  AppPanel(
+                    title: 'Meeting Details',
+                    headerIcon: Icons.videocam,
+                    headerGradient: theme.blueGrad,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildTextField('Meeting Title', _titleController, Icons.title, 'e.g. Product Demo', theme),
+                        const SizedBox(height: 16),
+                        _pair(
+                          _buildDropdown('Platform', _platforms, _selectedPlatform, (v) => setState(() => _selectedPlatform = v), theme, tt),
+                          _buildDropdown('Assign Agent', _agents, _selectedAgent, (v) => setState(() => _selectedAgent = v), theme, tt),
+                        ),
+                        const SizedBox(height: 16),
+                        _buildTextField(
+                          'Notes / Agenda (Optional)',
+                          _notesController,
+                          Icons.notes,
+                          'Enter meeting agenda...',
+                          theme,
+                          maxLines: 4,
+                          required: false,
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 16),
 
-                  Row(
-                    children: [
-                      Expanded(child: _buildDropdown('Platform', _platforms, _selectedPlatform, (v) => setState(() => _selectedPlatform = v))),
-                      const SizedBox(width: 16),
-                      Expanded(child: _buildDropdown('Assign Agent', _agents, _selectedAgent, (v) => setState(() => _selectedAgent = v))),
-                    ],
+                  AppPanel(
+                    title: 'Client',
+                    headerIcon: Icons.business,
+                    headerGradient: theme.greenGrad,
+                    child: _pair(
+                      _buildTextField('Client Name', _clientController, Icons.business, 'e.g. Zenith Corp', theme),
+                      _buildTextField('Phone Number', _phoneController, Icons.phone, 'e.g. 0301-1234567', theme, keyboardType: TextInputType.phone),
+                    ),
                   ),
                   const SizedBox(height: 16),
 
-                  _buildTextField('Notes / Agenda (Optional)', _notesController, Icons.notes, 'Enter meeting agenda...', maxLines: 4),
-                  const SizedBox(height: 32),
+                  AppPanel(
+                    title: 'Schedule',
+                    headerIcon: Icons.calendar_today,
+                    headerGradient: theme.orangeGrad,
+                    child: _pair(
+                      _buildTextField('Date', _dateController, Icons.calendar_today, 'YYYY-MM-DD', theme),
+                      _buildTextField('Time', _timeController, Icons.access_time, 'HH:MM AM/PM', theme),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
 
-                  // Buttons
                   Row(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
                       TextButton(
                         onPressed: () => Navigator.pop(context),
-                        child: Text('Cancel', style: TextStyle(color: AppThemes.current.textMuted)),
+                        child: const Text('Cancel'),
                       ),
                       const SizedBox(width: 16),
-                      ElevatedButton(
+                      FilledButton(
                         onPressed: _saveMeeting,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppThemes.current.tealHighlight,
-                          foregroundColor: AppThemes.current.bgColor,
-                          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        ),
-                        child: const Text('Schedule Meeting', style: TextStyle(fontWeight: FontWeight.bold)),
+                        child: const Text('Schedule Meeting'),
                       ),
                     ],
-                  )
+                  ),
                 ],
               ),
             ),
@@ -135,54 +149,101 @@ class _AddMeetingScreenState extends State<AddMeetingScreen> {
     );
   }
 
-  Widget _buildTextField(String label, TextEditingController controller, IconData icon, String hint, {int maxLines = 1, TextInputType? keyboardType}) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: TextStyle(fontSize: 13, color: AppThemes.current.textMuted, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 8),
-        TextFormField(
-          controller: controller,
-          maxLines: maxLines,
-          keyboardType: keyboardType,
-          style: TextStyle(color: AppThemes.current.textMain),
-          validator: (value) => value == null || value.isEmpty ? 'This field is required' : null,
-          decoration: InputDecoration(
-            hintText: hint,
-            hintStyle: TextStyle(color: AppThemes.current.textMuted.withValues(alpha: 0.5), fontSize: 13),
-            prefixIcon: Icon(icon, color: AppThemes.current.tealHighlight, size: 18),
-            filled: true,
-            fillColor: AppThemes.current.glassBg,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: AppThemes.current.borderColor)),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: AppThemes.current.borderColor)),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: AppThemes.current.tealHighlight)),
+  // ---------------------------------------------------------------
+  // HERO BANNER
+  // ---------------------------------------------------------------
+  Widget _buildHero(ThemeModel theme, TextTheme tt) {
+    final grad = theme.blueGrad;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        gradient: grad,
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: [
+          BoxShadow(color: grad.colors.first.withValues(alpha: 0.3), blurRadius: 10, offset: const Offset(0, 4)),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Meeting Details', style: tt.headlineMedium?.copyWith(color: Colors.white)),
+          const SizedBox(height: 4),
+          Text(
+            'Fill in the client details to schedule a meeting.',
+            style: tt.bodyMedium?.copyWith(color: Colors.white.withValues(alpha: 0.85)),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
-  Widget _buildDropdown(String label, List<String> items, String? value, Function(String?) onChanged) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: TextStyle(fontSize: 13, color: AppThemes.current.textMuted, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 8),
-        DropdownButtonFormField<String>(
-          value: value,
-          items: items.map((e) => DropdownMenuItem(value: e, child: Text(e, style: TextStyle(color: AppThemes.current.textMain, fontSize: 13)))).toList(),
-          onChanged: onChanged,
-          dropdownColor: AppThemes.current.glassBg,
-          decoration: InputDecoration(
-            filled: true,
-            fillColor: AppThemes.current.glassBg,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: AppThemes.current.borderColor)),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: AppThemes.current.borderColor)),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: AppThemes.current.tealHighlight)),
-          ),
-          validator: (val) => val == null ? 'Please select' : null,
-        ),
-      ],
+  // Wide screen par do fields side-by-side, chhoti par ek ke neeche ek.
+  Widget _pair(Widget a, Widget b) {
+    return LayoutBuilder(builder: (context, constraints) {
+      if (constraints.maxWidth > 560) {
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: a),
+            const SizedBox(width: 16),
+            Expanded(child: b),
+          ],
+        );
+      }
+      return Column(
+        children: [a, const SizedBox(height: 16), b],
+      );
+    });
+  }
+
+  Widget _buildTextField(
+      String label,
+      TextEditingController controller,
+      IconData icon,
+      String hint,
+      ThemeModel theme, {
+        int maxLines = 1,
+        TextInputType? keyboardType,
+        bool required = true,
+      }) {
+    return TextFormField(
+      controller: controller,
+      maxLines: maxLines,
+      keyboardType: keyboardType,
+      // Original behavior: sab fields (notes bhi) required thin.
+      // Label mein "(Optional)" likha hai, is liye notes ab optional hai.
+      validator: (value) => required && (value == null || value.isEmpty) ? 'This field is required' : null,
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: hint,
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+        prefixIcon: Icon(icon, color: theme.tealHighlight, size: 18),
+      ),
+    );
+  }
+
+  Widget _buildDropdown(
+      String label,
+      List<String> items,
+      String? value,
+      Function(String?) onChanged,
+      ThemeModel theme,
+      TextTheme tt,
+      ) {
+    return DropdownButtonFormField<String>(
+      initialValue: value,
+      isExpanded: true,
+      items: items
+          .map((e) => DropdownMenuItem(
+        value: e,
+        child: Text(e, overflow: TextOverflow.ellipsis, style: tt.bodyMedium),
+      ))
+          .toList(),
+      onChanged: onChanged,
+      dropdownColor: theme.glassBg,
+      decoration: InputDecoration(labelText: label),
+      validator: (val) => val == null ? 'Please select' : null,
     );
   }
 }

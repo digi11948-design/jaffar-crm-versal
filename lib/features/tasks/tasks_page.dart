@@ -8,7 +8,7 @@ import '../../core/helpers/format.dart';
 import '../../core/helpers/nav_bus.dart';
 import '../../providers/dashboard_providers.dart';
 import '../../providers/followup_providers.dart';
-import '../../providers/lead_providers.dart';
+import '../../providers/lead_provider.dart';
 import '../../providers/meeting_providers.dart';
 
 /// One row in Today / This week / This month. It is built from the agent's

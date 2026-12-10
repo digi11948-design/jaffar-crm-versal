@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../config/app_theme.dart';
 import '../../core/widgets/form_kit.dart';
 
 Future<bool?> showAddFollowupForm(BuildContext context) => showDialog<bool>(
@@ -55,7 +56,7 @@ class _AddFollowupFormState extends State<_AddFollowupForm> {
     final discussion = _discussion.text.trim();
     if (_status == 'completed' && discussion.isEmpty) {
       setState(() => _error =
-      'Write the discussion / result before marking a follow-up Completed.');
+          'Write the discussion / result before marking a follow-up Completed.');
       return;
     }
     setState(() {
@@ -74,15 +75,15 @@ class _AddFollowupFormState extends State<_AddFollowupForm> {
           .join('\n');
 
       Map<String, dynamic> row(DateTime due, String status) => {
-        'lead_id': _lead?['id'],
-        'assigned_to': uid,
-        'created_by': uid,
-        'follow_up_type': _purpose,
-        'due_at': due.toUtc().toIso8601String(),
-        'status': status,
-        'notes': notes.isEmpty ? null : notes,
-        if (status == 'completed') 'outcome_notes': discussion,
-      };
+            'lead_id': _lead?['id'],
+            'assigned_to': uid,
+            'created_by': uid,
+            'follow_up_type': _purpose,
+            'due_at': due.toUtc().toIso8601String(),
+            'status': status,
+            'notes': notes.isEmpty ? null : notes,
+            if (status == 'completed') 'outcome_notes': discussion,
+          };
 
       final due = combine(_date, _time);
       await db.from('follow_ups').insert(row(due, _status));
@@ -135,8 +136,8 @@ class _AddFollowupFormState extends State<_AddFollowupForm> {
           twoCols(
             labeled(context, 'Follow-up date *',
                 DateBox(value: _date, onChanged: (d) {
-                  if (d != null) setState(() => _date = d);
-                })),
+              if (d != null) setState(() => _date = d);
+            })),
             labeled(context, 'Time',
                 TimeBox(value: _time, onChanged: (t) => setState(() => _time = t!))),
           ),

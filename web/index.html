@@ -1,35 +1,23 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description" content="Jaffar CRM">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="jaffar_crm">
+  <meta name="apple-mobile-web-app-title" content="Jaffar CRM">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>jaffar_crm</title>
+  <title>Jaffar CRM</title>
   <link rel="manifest" href="manifest.json">
 
   <!-- Global Text Selection / Copy Fix -->
@@ -42,23 +30,76 @@
       -webkit-user-select: text !important;
       user-select: text !important;
     }
-    /* Flutter Web ke text elements ko force select karne ke liye */
     flt-semantics, flt-semantics-container, p, span, div {
       -webkit-user-select: text !important;
       user-select: text !important;
       pointer-events: auto !important;
     }
+
+    /* Loading Screen Style */
+    #loading {
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background-color: #F8FAFC;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-direction: column;
+      z-index: 9999;
+      font-family: Arial, sans-serif;
+    }
+    .spinner {
+      border: 4px solid #E2E8F0;
+      border-top: 4px solid #2563EB;
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      animation: spin 1s linear infinite;
+      margin-bottom: 16px;
+    }
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    #error-msg {
+      color: #EF4444;
+      margin-top: 20px;
+      max-width: 80%;
+      text-align: center;
+      display: none;
+    }
   </style>
 </head>
 <body>
-<!--
-  You can customize the "flutter_bootstrap.js" script.
-  This is useful to provide a custom configuration to the Flutter loader
-  or to give the user feedback during the initialization process.
 
-  For more details:
-  * https://docs.flutter.dev/platform-integration/web/initialization
--->
+<!-- Yeh loading screen tab tak dikhegi jab tak Flutter load nahi hota -->
+<div id="loading">
+  <div class="spinner"></div>
+  <div style="color: #64748B; font-weight: bold;">Loading Jaffar CRM...</div>
+  <div id="error-msg"></div>
+</div>
+
+<script>
+  // Flutter 3.50 mein HTML renderer nahi hota, sirf CanvasKit chalta hai.
+  window.addEventListener("error", function (evt) {
+    var errorBox = document.getElementById("error-msg");
+    if (errorBox) {
+      errorBox.style.display = "block";
+      errorBox.innerText = "Error loading app: " + evt.message;
+    }
+  });
+</script>
+
 <script src="flutter_bootstrap.js" async></script>
+
+<script>
+  // Jab Flutter load ho jaye toh loading screen hata dein
+  window.addEventListener('flutter-first-frame', function () {
+    var loading = document.getElementById('loading');
+    if (loading) {
+      loading.style.display = 'none';
+    }
+  });
+</script>
 </body>
 </html>

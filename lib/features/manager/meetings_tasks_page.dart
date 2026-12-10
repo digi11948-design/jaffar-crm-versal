@@ -1,110 +1,151 @@
 import 'package:flutter/material.dart';
-import 'add_meeting_screen.dart'; // Add Meeting Screen ka import
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-// Theme import
+import 'add_meeting_screen.dart';
 import '../../config/app_theme.dart';
+import '../../providers/lead_provider.dart';
+import '../../providers/theme_provider.dart';
 
-// --- DYNAMIC COLORS ---
-Color get _bgColor => AppThemes.current.bgColor;
-Color get _glassBg => AppThemes.current.glassBg;
-Color get _tealHighlight => AppThemes.current.tealHighlight;
-Color get _goldLight => AppThemes.current.goldLight;
-Color get _textMain => AppThemes.current.textMain;
-Color get _textMuted => AppThemes.current.textMuted;
-Color get _borderColor => AppThemes.current.borderColor;
-
-class MeetingsTasksPage extends StatefulWidget {
+class MeetingsTasksPage extends ConsumerStatefulWidget {
   const MeetingsTasksPage({super.key});
 
   @override
-  State<MeetingsTasksPage> createState() => _MeetingsTasksPageState();
+  ConsumerState<MeetingsTasksPage> createState() => _MeetingsTasksPageState();
 }
 
-class _MeetingsTasksPageState extends State<MeetingsTasksPage> {
+class _MeetingsTasksPageState extends ConsumerState<MeetingsTasksPage> {
   int _activeTab = 0; // 0 = Meetings, 1 = Tasks
-  bool _isCardView = true; // View Toggle: Card ya List
+  bool _isCardView = true;
 
-  // Mock Data: Meetings
-  final List<Map<String, dynamic>> _meetings = [
-    {'title': 'Product Demo with Zenith Corp', 'client': 'Zenith Corp', 'agent': 'Beta Agent', 'time': 'Today, 2:00 PM', 'status': 'Upcoming'},
-    {'title': 'Follow up with Al-Madina', 'client': 'Al-Madina Traders', 'agent': 'Delta Agent', 'time': 'Tomorrow, 11:00 AM', 'status': 'Upcoming'},
-    {'title': 'Quotation Discussion', 'client': 'TechNova', 'agent': 'Gamma Agent', 'time': 'Yesterday, 4:00 PM', 'status': 'Completed'},
-  ];
-
-  // Mock Data: Tasks
-  final List<Map<String, dynamic>> _tasks = [
-    {'title': 'Prepare Quotation for Solar Hub', 'assignedTo': 'Gamma Agent', 'priority': 'High', 'due': 'Today', 'status': 'In Progress'},
-    {'title': 'Update CRM with new leads', 'assignedTo': 'Omega Agent', 'priority': 'Medium', 'due': 'Tomorrow', 'status': 'Pending'},
-    {'title': 'Call 10 prospects from list', 'assignedTo': 'Beta Agent', 'priority': 'High', 'due': 'Yesterday', 'status': 'Completed'},
-  ];
+  // Safe substring: chhoti string par crash nahi karega.
+  String _short(dynamic v, int len) {
+    final s = v?.toString() ?? '';
+    if (s.isEmpty) return 'TBD';
+    return s.length >= len ? s.substring(0, len) : s;
+  }
 
   @override
   Widget build(BuildContext context) {
-    // Scaffold hata diya hai taake background theme ke sath match kare
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1200),
-        child: ListView(
-          padding: const EdgeInsets.all(24),
-          children: [
-            _buildHeader(),
-            const SizedBox(height: 24),
-            _buildTabsAndToggle(),
-            const SizedBox(height: 20),
+    ref.watch(themeModeProvider);
+    final meetingsAsync = ref.watch(meetingsStreamProvider);
+    final tasksAsync = ref.watch(tasksStreamProvider);
+    final theme = AppThemes.current;
+    final tt = theme.textTheme;
 
-            // Content Logic
-            if (_activeTab == 0)
-              (_isCardView ? _buildMeetingsCardView() : _buildMeetingsListView())
-            else
-              _tasksTable(),
-          ],
+    final meetingCount = meetingsAsync.value?.length ?? 0;
+    final taskCount = tasksAsync.value?.length ?? 0;
+
+    return Scaffold(
+      backgroundColor: theme.bgColor,
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1200),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildHero(theme, tt),
+                const SizedBox(height: 24),
+                _buildKpis(theme, meetingsAsync.value, tasksAsync.value),
+                const SizedBox(height: 24),
+                AppPanel(
+                  title: _activeTab == 0 ? 'Meetings ($meetingCount)' : 'Tasks ($taskCount)',
+                  headerIcon: _activeTab == 0 ? Icons.videocam : Icons.task_alt,
+                  headerGradient: _activeTab == 0 ? theme.blueGrad : theme.orangeGrad,
+                  headerTrailing: _activeTab == 0 ? _buildViewToggle() : null,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          _tabChip('Meetings ($meetingCount)', 0, theme, tt),
+                          _tabChip('Tasks ($taskCount)', 1, theme, tt),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      if (_activeTab == 0)
+                        meetingsAsync.when(
+                          loading: () => _loading(theme),
+                          error: (e, _) => _error(e, theme, tt),
+                          data: (meetings) => _isCardView
+                              ? _buildMeetingsCardView(meetings, theme, tt)
+                              : _buildMeetingsListView(meetings, theme, tt),
+                        )
+                      else
+                        tasksAsync.when(
+                          loading: () => _loading(theme),
+                          error: (e, _) => _error(e, theme, tt),
+                          data: (tasks) => _buildTasksTable(tasks, theme, tt),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 
-  // --- HEADER WITH ADD BUTTON ---
-  Widget _buildHeader() {
+  // ---------------------------------------------------------------
+  // HERO BANNER
+  // ---------------------------------------------------------------
+  Widget _buildHero(ThemeModel theme, TextTheme tt) {
+    final grad = theme.blueGrad;
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: _glassBg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border(left: BorderSide(color: _tealHighlight, width: 4)),
+        gradient: grad,
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: [
+          BoxShadow(color: grad.colors.first.withValues(alpha: 0.3), blurRadius: 10, offset: const Offset(0, 4)),
+        ],
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Wrap(
+        spacing: 16,
+        runSpacing: 16,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Meetings & Tasks', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: _textMain)),
+              Text('Meetings & Tasks', style: tt.headlineMedium?.copyWith(color: Colors.white)),
               const SizedBox(height: 4),
-              Text('Schedule meetings and assign tasks to your team.', style: TextStyle(color: _textMuted)),
+              Text(
+                'Schedule meetings and assign tasks to your team.',
+                style: tt.bodyMedium?.copyWith(color: Colors.white.withValues(alpha: 0.85)),
+              ),
             ],
           ),
           ElevatedButton.icon(
             onPressed: () async {
-              // Add Meeting Screen par navigate karein
               final result = await Navigator.push(
                 context,
                 MaterialPageRoute(builder: (context) => const AddMeetingScreen()),
               );
-
-              // Agar wapas aate waqt 'true' mile (matlab meeting save hui)
               if (result == true) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: const Text('Meeting Scheduled Successfully!'), backgroundColor: _tealHighlight),
-                );
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Meeting Scheduled Successfully!', style: tt.bodyMedium?.copyWith(color: Colors.white)),
+                      backgroundColor: theme.successColor,
+                    ),
+                  );
+                }
               }
             },
             icon: const Icon(Icons.add, size: 18),
             label: const Text('Schedule Meeting'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: _tealHighlight,
-              foregroundColor: _bgColor,
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              backgroundColor: Colors.white,
+              foregroundColor: grad.colors.last,
             ),
           ),
         ],
@@ -112,170 +153,264 @@ class _MeetingsTasksPageState extends State<MeetingsTasksPage> {
     );
   }
 
-  // --- TABS & VIEW TOGGLE ---
-  Widget _buildTabsAndToggle() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Row(
-          children: [
-            _tabButton('Meetings', 0),
-            const SizedBox(width: 24),
-            _tabButton('Tasks', 1),
-          ],
+  // ---------------------------------------------------------------
+  // KPI CARDS (real data)
+  // ---------------------------------------------------------------
+  Widget _buildKpis(ThemeModel theme, List<Map<String, dynamic>>? meetings, List<Map<String, dynamic>>? tasks) {
+    String fmt(int? n) => n == null ? '—' : '$n';
+
+    final int? totalMeetings = meetings?.length;
+    final int? upcoming = meetings
+        ?.where((m) => (m['status'] ?? 'Upcoming').toString().toLowerCase() == 'upcoming')
+        .length;
+    final int? totalTasks = tasks?.length;
+    final int? highPriority = tasks?.where((t) => t['priority'] == 'High').length;
+
+    return LayoutBuilder(builder: (context, constraints) {
+      final w = constraints.maxWidth;
+      final double cardWidth = w > 900 ? (w - 48) / 4 : (w > 600 ? (w - 16) / 2 : w);
+
+      return Wrap(
+        spacing: 16,
+        runSpacing: 16,
+        children: [
+          AppKpiCard(
+            title: 'Total Meetings',
+            value: fmt(totalMeetings),
+            icon: Icons.videocam,
+            gradient: theme.blueGrad,
+            width: cardWidth,
+            trendIcon: null,
+            onTap: () => setState(() => _activeTab = 0),
+          ),
+          AppKpiCard(
+            title: 'Upcoming Meetings',
+            value: fmt(upcoming),
+            icon: Icons.event,
+            gradient: theme.greenGrad,
+            width: cardWidth,
+            trendIcon: null,
+          ),
+          AppKpiCard(
+            title: 'Total Tasks',
+            value: fmt(totalTasks),
+            icon: Icons.task_alt,
+            gradient: theme.purpleGrad,
+            width: cardWidth,
+            trendIcon: null,
+            onTap: () => setState(() => _activeTab = 1),
+          ),
+          AppKpiCard(
+            title: 'High Priority Tasks',
+            value: fmt(highPriority),
+            icon: Icons.priority_high,
+            gradient: theme.orangeGrad,
+            width: cardWidth,
+            trendIcon: null,
+          ),
+        ],
+      );
+    });
+  }
+
+  // ---------------------------------------------------------------
+  // TABS + VIEW TOGGLE
+  // ---------------------------------------------------------------
+  Widget _tabChip(String label, int index, ThemeModel theme, TextTheme tt) {
+    final isActive = _activeTab == index;
+    return Material(
+      color: isActive ? theme.tealHighlight : theme.surfaceSubtle,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: () => setState(() => _activeTab = index),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Text(
+            label,
+            style: tt.labelSmall?.copyWith(
+              color: isActive ? Colors.white : theme.textMuted,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
         ),
-        if (_activeTab == 0)
-          Container(
-            decoration: BoxDecoration(
-              color: _glassBg,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: _borderColor),
-            ),
-            child: Row(
-              children: [
-                _toggleButton(Icons.grid_view, true),
-                Container(width: 1, height: 24, color: _borderColor),
-                _toggleButton(Icons.view_list, false),
-              ],
-            ),
-          )
-      ],
+      ),
+    );
+  }
+
+  Widget _buildViewToggle() {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _toggleButton(Icons.grid_view, true),
+          _toggleButton(Icons.view_list, false),
+        ],
+      ),
     );
   }
 
   Widget _toggleButton(IconData icon, bool isCardType) {
     final isActive = _isCardView == isCardType;
     return InkWell(
+      borderRadius: BorderRadius.circular(8),
       onTap: () => setState(() => _isCardView = isCardType),
       child: Container(
-        padding: const EdgeInsets.all(8),
+        padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
-          color: isActive ? _tealHighlight.withValues(alpha: 0.2) : Colors.transparent,
+          color: isActive ? Colors.white.withValues(alpha: 0.25) : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
         ),
-        child: Icon(icon, size: 20, color: isActive ? _tealHighlight : _textMuted),
+        child: Icon(icon, size: 18, color: Colors.white),
       ),
     );
   }
 
-  Widget _tabButton(String title, int index) {
-    final isActive = _activeTab == index;
-    return InkWell(
-      onTap: () => setState(() => _activeTab = index),
-      child: Container(
-        padding: const EdgeInsets.only(bottom: 12),
-        decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: isActive ? _tealHighlight : Colors.transparent, width: 2)),
-        ),
-        child: Text(title, style: TextStyle(fontSize: 14, fontWeight: isActive ? FontWeight.bold : FontWeight.w500, color: isActive ? _tealHighlight : _textMuted)),
+  // ---------------------------------------------------------------
+  // SHARED STATES
+  // ---------------------------------------------------------------
+  Widget _loading(ThemeModel theme) {
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Center(child: CircularProgressIndicator(color: theme.tealHighlight)),
+    );
+  }
+
+  Widget _error(Object e, ThemeModel theme, TextTheme tt) {
+    return Text('Error: $e', style: tt.bodyMedium?.copyWith(color: theme.dangerColor));
+  }
+
+  Widget _empty(String msg, ThemeModel theme, TextTheme tt) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Text(msg, style: tt.bodyMedium?.copyWith(color: theme.textMuted)),
       ),
     );
   }
 
-  // --- MEETINGS CARD VIEW ---
-  Widget _buildMeetingsCardView() {
+  Widget _statusPill(String text, ThemeModel theme, TextTheme tt) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: BoxDecoration(
+        color: theme.tealHighlight.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: tt.labelSmall?.copyWith(color: theme.tealHighlight, fontWeight: FontWeight.bold),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------
+  // MEETINGS CARD VIEW
+  // ---------------------------------------------------------------
+  Widget _buildMeetingsCardView(List<Map<String, dynamic>> meetings, ThemeModel theme, TextTheme tt) {
+    if (meetings.isEmpty) return _empty('No meetings scheduled.', theme, tt);
+
     return LayoutBuilder(builder: (context, constraints) {
-      int crossAxisCount = constraints.maxWidth > 900 ? 3 : (constraints.maxWidth > 600 ? 2 : 1);
-      return GridView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: crossAxisCount,
-          crossAxisSpacing: 16,
-          mainAxisSpacing: 16,
-          childAspectRatio: 2.2,
-        ),
-        itemCount: _meetings.length,
-        itemBuilder: (context, index) {
-          final m = _meetings[index];
-          final isCompleted = m['status'] == 'Completed';
-          return Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: _glassBg,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: _borderColor),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Icon(Icons.videocam, color: isCompleted ? AppThemes.current.successColorAccent : _tealHighlight, size: 24),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        // Colors.blueAccent ko _tealHighlight se replace kiya hai
-                        color: (isCompleted ? AppThemes.current.successColorAccent : _tealHighlight).withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(12),
+      final w = constraints.maxWidth;
+      final int cols = w > 900 ? 3 : (w > 600 ? 2 : 1);
+      final double cardWidth = (w - 16 * (cols - 1)) / cols;
+
+      return Wrap(
+        spacing: 16,
+        runSpacing: 16,
+        children: meetings.map((m) {
+          return SizedBox(
+            width: cardWidth,
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: theme.surfaceSubtle,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Icon(Icons.videocam, color: theme.tealHighlight, size: 24),
+                      const SizedBox(width: 8),
+                      Flexible(child: _statusPill((m['status'] ?? 'Upcoming').toString(), theme, tt)),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    (m['title'] ?? 'Untitled Meeting').toString(),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: tt.titleMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Icon(Icons.access_time, size: 12, color: theme.textMuted),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          _short(m['meeting_time'], 16),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: tt.labelSmall,
+                        ),
                       ),
-                      child: Text(m['status'], style: TextStyle(color: isCompleted ? AppThemes.current.successColorAccent : _tealHighlight, fontSize: 10, fontWeight: FontWeight.bold)),
-                    ),
-                  ],
-                ),
-                const Spacer(),
-                Text(m['title'], maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: _textMain)),
-                const SizedBox(height: 4),
-                Text('Client: ${m['client']}', style: TextStyle(fontSize: 12, color: _textMuted)),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Icon(Icons.access_time, size: 12, color: _textMuted),
-                    const SizedBox(width: 4),
-                    Text(m['time'], style: TextStyle(fontSize: 11, color: _textMuted)),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                ],
+              ),
             ),
           );
-        },
+        }).toList(),
       );
     });
   }
 
-  // --- MEETINGS LIST VIEW ---
-  Widget _buildMeetingsListView() {
+  // ---------------------------------------------------------------
+  // MEETINGS LIST VIEW
+  // ---------------------------------------------------------------
+  Widget _buildMeetingsListView(List<Map<String, dynamic>> meetings, ThemeModel theme, TextTheme tt) {
+    if (meetings.isEmpty) return _empty('No meetings scheduled.', theme, tt);
+
     return Column(
-      children: _meetings.map((m) {
-        final isCompleted = m['status'] == 'Completed';
+      children: meetings.map((m) {
         return Container(
           margin: const EdgeInsets.only(bottom: 12),
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: _glassBg,
+            color: theme.surfaceSubtle,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: isCompleted ? AppThemes.current.successColorAccent : _tealHighlight, width: 1.5),
-            boxShadow: [
-              BoxShadow(
-                color: (isCompleted ? AppThemes.current.successColorAccent : _tealHighlight).withValues(alpha: 0.1),
-                blurRadius: 10,
-              )
-            ],
           ),
           child: Row(
             children: [
-              Icon(Icons.videocam, color: isCompleted ? AppThemes.current.successColorAccent : _tealHighlight, size: 30),
+              Icon(Icons.videocam, color: theme.tealHighlight, size: 28),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(m['title'], style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: _textMain)),
+                    Text(
+                      (m['title'] ?? 'Untitled').toString(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: tt.titleMedium,
+                    ),
                     const SizedBox(height: 4),
-                    Text('Client: ${m['client']} | Agent: ${m['agent']}', style: TextStyle(fontSize: 12, color: _textMuted)),
+                    Text('Status: ${m['status'] ?? 'Upcoming'}', style: tt.bodySmall),
                   ],
                 ),
               ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(m['time'], style: TextStyle(fontWeight: FontWeight.bold, color: _textMain, fontSize: 13)),
-                  const SizedBox(height: 4),
-                  // Colors.blueAccent ko _tealHighlight se replace kiya hai
-                  Text(m['status'], style: TextStyle(color: isCompleted ? AppThemes.current.successColorAccent : _tealHighlight, fontSize: 12, fontWeight: FontWeight.bold)),
-                ],
-              ),
+              const SizedBox(width: 12),
+              Text(_short(m['meeting_time'], 16), style: tt.bodyMedium?.copyWith(fontWeight: FontWeight.bold)),
             ],
           ),
         );
@@ -283,40 +418,53 @@ class _MeetingsTasksPageState extends State<MeetingsTasksPage> {
     );
   }
 
-  // --- TASKS TABLE VIEW ---
-  Widget _tasksTable() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: _glassBg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _borderColor),
-      ),
-      child: Column(
-        children: [
-          Row(
+  // ---------------------------------------------------------------
+  // TASKS TABLE
+  // ---------------------------------------------------------------
+  Widget _buildTasksTable(List<Map<String, dynamic>> tasks, ThemeModel theme, TextTheme tt) {
+    if (tasks.isEmpty) return _empty('No tasks found.', theme, tt);
+
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(flex: 4, child: Text('TASK TITLE', style: tt.labelSmall?.copyWith(fontWeight: FontWeight.bold))),
+            Expanded(flex: 2, child: Text('PRIORITY', style: tt.labelSmall?.copyWith(fontWeight: FontWeight.bold))),
+            Expanded(flex: 2, child: Text('DUE', style: tt.labelSmall?.copyWith(fontWeight: FontWeight.bold))),
+          ],
+        ),
+        Divider(color: theme.borderColor, height: 24),
+        ...tasks.map((t) => Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          decoration: BoxDecoration(
+            color: theme.surfaceSubtle,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
             children: [
-              Expanded(flex: 4, child: Text('TASK TITLE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _textMuted))),
-              Expanded(flex: 3, child: Text('ASSIGNED TO', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _textMuted))),
-              Expanded(flex: 2, child: Text('PRIORITY', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _textMuted))),
-              Expanded(flex: 2, child: Text('DUE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _textMuted))),
+              Expanded(
+                flex: 4,
+                child: Text(
+                  (t['title'] ?? 'Untitled Task').toString(),
+                  style: tt.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+                ),
+              ),
+              Expanded(
+                flex: 2,
+                child: Text(
+                  (t['priority'] ?? 'Medium').toString(),
+                  style: tt.bodyMedium?.copyWith(
+                    color: t['priority'] == 'High' ? theme.dangerColor : theme.goldLight,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              Expanded(flex: 2, child: Text(_short(t['due_date'], 10), style: tt.bodySmall)),
             ],
           ),
-          Divider(color: _borderColor, height: 24),
-          ..._tasks.map((t) => Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Row(
-              children: [
-                Expanded(flex: 4, child: Text(t['title'], style: TextStyle(fontWeight: FontWeight.bold, color: _textMain, fontSize: 13))),
-                Expanded(flex: 3, child: Text(t['assignedTo'], style: TextStyle(color: _textMuted, fontSize: 13))),
-                // Colors.orangeAccent ko _goldLight se replace kiya hai
-                Expanded(flex: 2, child: Text(t['priority'], style: TextStyle(color: t['priority'] == 'High' ? AppThemes.current.dangerColorAccent : _goldLight, fontSize: 12, fontWeight: FontWeight.bold))),
-                Expanded(flex: 2, child: Text(t['due'], style: TextStyle(color: _textMuted, fontSize: 12))),
-              ],
-            ),
-          )).toList(),
-        ],
-      ),
+        )),
+      ],
     );
   }
 }

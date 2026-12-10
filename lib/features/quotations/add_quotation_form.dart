@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../config/app_theme.dart'; // Theme Import
 import '../../core/widgets/form_kit.dart';
 
 Future<bool?> showAddQuotationForm(BuildContext context) =>
@@ -204,7 +205,7 @@ class _AddQuotationFormState extends State<_AddQuotationForm> {
 
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(message)));
+            .showSnackBar(SnackBar(content: Text(message), backgroundColor: AppThemes.current.successColor));
         Navigator.pop(context, true);
       }
     } on PostgrestException catch (e) {
@@ -222,26 +223,25 @@ class _AddQuotationFormState extends State<_AddQuotationForm> {
   }
 
   Widget _itemCard(BuildContext context, int n) {
-    final theme = Theme.of(context);
     final it = _items[n];
     return Container(
       key: ObjectKey(it),
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
       decoration: BoxDecoration(
-        border: Border.all(color: theme.dividerColor),
+        border: Border.all(color: AppThemes.current.borderColor),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Text('Service ${n + 1}',
-              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppThemes.current.textMain)),
           const Spacer(),
           if (_items.length > 1)
             IconButton(
               tooltip: 'Remove',
               visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.delete_outline, size: 20),
+              icon: Icon(Icons.delete_outline, size: 20, color: AppThemes.current.dangerColorAccent),
               onPressed: _saving
                   ? null
                   : () {
@@ -309,8 +309,8 @@ class _AddQuotationFormState extends State<_AddQuotationForm> {
                 height: 44,
                 alignment: Alignment.centerLeft,
                 child: Text('$_currency ${_money(it.total)}',
-                    style: const TextStyle(
-                        fontSize: 14, fontWeight: FontWeight.w800)),
+                    style: TextStyle(
+                        fontSize: 14, fontWeight: FontWeight.w800, color: AppThemes.current.textMain)),
               ),
               last: true,
             ),
@@ -326,18 +326,19 @@ class _AddQuotationFormState extends State<_AddQuotationForm> {
       Text(k,
           style: TextStyle(
               fontSize: bold ? 14 : 12.5,
+              color: AppThemes.current.textMain,
               fontWeight: bold ? FontWeight.w800 : FontWeight.w500)),
       const Spacer(),
       Text(v,
           style: TextStyle(
               fontSize: bold ? 15 : 12.5,
+              color: AppThemes.current.textMain,
               fontWeight: bold ? FontWeight.w800 : FontWeight.w700)),
     ]),
   );
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final c = _calc();
     return Form(
       key: _form,
@@ -407,8 +408,8 @@ class _AddQuotationFormState extends State<_AddQuotationForm> {
           Padding(
             padding: const EdgeInsets.only(top: 4, bottom: 10),
             child: Row(children: [
-              const Text('Services',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+              Text('Services',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppThemes.current.textMain)),
               const Spacer(),
               TextButton.icon(
                 onPressed: _saving
@@ -471,15 +472,16 @@ class _AddQuotationFormState extends State<_AddQuotationForm> {
             margin: const EdgeInsets.only(bottom: 14),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: theme.colorScheme.primary.withValues(alpha: 0.07),
+              color: AppThemes.current.tealHighlight.withValues(alpha: 0.07),
               borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppThemes.current.borderColor),
             ),
             child: Column(children: [
               _totalRow('Subtotal', '$_currency ${_money(c.sub)}'),
               if (c.disc > 0)
                 _totalRow('Discount', '- $_currency ${_money(c.disc)}'),
               if (c.tax > 0) _totalRow('Tax', '$_currency ${_money(c.tax)}'),
-              const Divider(height: 14),
+              Divider(height: 14, color: AppThemes.current.borderColor),
               _totalRow('Total amount', '$_currency ${_money(c.total)}',
                   bold: true),
             ]),

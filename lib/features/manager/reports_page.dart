@@ -1,204 +1,283 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/foundation.dart';
 import 'package:csv/csv.dart';
-// Web par file download karne ke liye universal_html use hota hai
 import 'package:universal_html/html.dart' as html;
 
-// Theme import
 import '../../config/app_theme.dart';
+import '../../providers/lead_provider.dart';
+import '../../providers/theme_provider.dart';
 
-// --- DYNAMIC COLORS ---
-Color get _bgColor => AppThemes.current.bgColor;
-Color get _glassBg => AppThemes.current.glassBg;
-Color get _tealHighlight => AppThemes.current.tealHighlight;
-Color get _goldLight => AppThemes.current.goldLight;
-Color get _textMain => AppThemes.current.textMain;
-Color get _textMuted => AppThemes.current.textMuted;
-Color get _borderColor => AppThemes.current.borderColor;
-
-class ReportsPage extends StatefulWidget {
+class ReportsPage extends ConsumerStatefulWidget {
   const ReportsPage({super.key});
 
   @override
-  State<ReportsPage> createState() => _ReportsPageState();
+  ConsumerState<ReportsPage> createState() => _ReportsPageState();
 }
 
-class _ReportsPageState extends State<ReportsPage> {
+class _ReportsPageState extends ConsumerState<ReportsPage> {
   String _selectedPeriod = 'This Month';
 
-  // Dynamic Data jo filter ke hisaab se change hoga
-  Map<String, dynamic> _currentData = {};
+  static const List<String> _periods = ['This Week', 'This Month', 'This Quarter', 'This Year'];
 
-  // Saara Mock Data (Har period ke liye alag)
-  final Map<String, Map<String, dynamic>> _reportData = {
-    'This Week': {
-      'revenue': 'Rs. 1.2M',
-      'leads': '120',
-      'conversion': '18.5%',
-      'deals': '12',
-      'chart': [0.2, 0.4, 0.3, 0.6, 0.7, 1.0],
-      'agents': [
-        {'name': 'Beta Agent', 'deals': 5, 'revenue': 'Rs. 500K', 'target': 80},
-        {'name': 'Gamma Agent', 'deals': 4, 'revenue': 'Rs. 400K', 'target': 60},
-        {'name': 'Delta Agent', 'deals': 3, 'revenue': 'Rs. 300K', 'target': 40},
-      ]
-    },
-    'This Month': {
-      'revenue': 'Rs. 4.85M',
-      'leads': '450',
-      'conversion': '24.5%',
-      'deals': '38',
-      'chart': [0.4, 0.55, 0.45, 0.7, 0.85, 1.0],
-      'agents': [
-        {'name': 'Beta Agent', 'deals': 18, 'revenue': 'Rs. 1.85M', 'target': 95},
-        {'name': 'Gamma Agent', 'deals': 12, 'revenue': 'Rs. 1.20M', 'target': 75},
-        {'name': 'Delta Agent', 'deals': 8, 'revenue': 'Rs. 0.80M', 'target': 55},
-      ]
-    },
-    'This Quarter': {
-      'revenue': 'Rs. 14.5M',
-      'leads': '1350',
-      'conversion': '28.1%',
-      'deals': '115',
-      'chart': [0.3, 0.45, 0.6, 0.75, 0.9, 1.0],
-      'agents': [
-        {'name': 'Gamma Agent', 'deals': 45, 'revenue': 'Rs. 5.5M', 'target': 110},
-        {'name': 'Beta Agent', 'deals': 40, 'revenue': 'Rs. 5.0M', 'target': 100},
-        {'name': 'Omega Agent', 'deals': 30, 'revenue': 'Rs. 4.0M', 'target': 85},
-      ]
-    },
-    'This Year': {
-      'revenue': 'Rs. 55.2M',
-      'leads': '5200',
-      'conversion': '30.4%',
-      'deals': '450',
-      'chart': [0.2, 0.35, 0.5, 0.65, 0.8, 1.0],
-      'agents': [
-        {'name': 'Beta Agent', 'deals': 150, 'revenue': 'Rs. 18.5M', 'target': 120},
-        {'name': 'Omega Agent', 'deals': 140, 'revenue': 'Rs. 16.2M', 'target': 115},
-        {'name': 'Delta Agent', 'deals': 120, 'revenue': 'Rs. 14.0M', 'target': 95},
-      ]
+  bool _isInPeriod(DateTime date, String period) {
+    final now = DateTime.now();
+    final difference = now.difference(date);
+    switch (period) {
+      case 'This Week':
+        return difference.inDays <= 7;
+      case 'This Month':
+        return difference.inDays <= 30;
+      case 'This Quarter':
+        return difference.inDays <= 90;
+      case 'This Year':
+        return difference.inDays <= 365;
+      default:
+        return true;
     }
-  };
-
-  @override
-  void initState() {
-    super.initState();
-    _currentData = _reportData[_selectedPeriod]!; // Default data load karein
   }
 
-  // --- CSV DOWNLOAD FUNCTION ---
-  void _downloadReport() {
+  void _exportReport(Map<String, dynamic> stats, List<Map<String, dynamic>> agents) {
+    final theme = AppThemes.current;
+    final tt = theme.textTheme;
+
     List<List<dynamic>> rows = [
       ['Report Period', _selectedPeriod],
       [],
       ['KPI', 'Value'],
-      ['Total Revenue', _currentData['revenue']],
-      ['Total Leads', _currentData['leads']],
-      ['Conversion Rate', _currentData['conversion']],
-      ['Deals Won', _currentData['deals']],
+      ['Total Revenue', stats['revenue']],
+      ['Total Leads', stats['leads']],
+      ['Conversion Rate', stats['conversion']],
+      ['Deals Won', stats['deals']],
       [],
       ['Top Agents', 'Deals Won', 'Revenue', 'Target (%)'],
     ];
 
-    for (var agent in _currentData['agents']) {
+    for (var agent in agents) {
       rows.add([agent['name'], agent['deals'], agent['revenue'], agent['target']]);
     }
 
     String csvData = const ListToCsvConverter().convert(rows);
 
-    // Web par file download trigger karein
-    final bytes = html.Blob([csvData], 'text/csv');
-    final url = html.Url.createObjectUrlFromBlob(bytes);
-    html.AnchorElement(href: url)
-      ..setAttribute("download", "Sales_Report_${_selectedPeriod.replaceAll(' ', '_')}.csv")
-      ..click();
-    html.Url.revokeObjectUrl(url);
+    if (kIsWeb) {
+      final bytes = html.Blob([csvData], 'text/csv');
+      final url = html.Url.createObjectUrlFromBlob(bytes);
+      html.AnchorElement(href: url)
+        ..setAttribute("download", "Sales_Report_${_selectedPeriod.replaceAll(' ', '_')}.csv")
+        ..click();
+      html.Url.revokeObjectUrl(url);
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: const Text('Report Downloaded Successfully!'), backgroundColor: _tealHighlight),
-    );
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Report Downloaded Successfully!', style: tt.bodyMedium?.copyWith(color: Colors.white)),
+          backgroundColor: theme.successColor,
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('CSV Export only works on Web version.', style: tt.bodyMedium?.copyWith(color: Colors.white)),
+          backgroundColor: theme.dangerColor,
+        ),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    // Scaffold hata diya hai taake background theme ke sath match kare
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1200),
-        child: ListView(
-          padding: const EdgeInsets.all(24),
-          children: [
-            _buildHeader(),
-            const SizedBox(height: 24),
-            _buildKpiGrid(),
-            const SizedBox(height: 24),
-            _buildChartsSection(),
-          ],
+    ref.watch(themeModeProvider);
+    final leadsAsync = ref.watch(leadsStreamProvider);
+    final agentsAsync = ref.watch(agentsStreamProvider);
+    final theme = AppThemes.current;
+    final tt = theme.textTheme;
+
+    return Scaffold(
+      backgroundColor: theme.bgColor,
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1200),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: leadsAsync.when(
+              loading: () => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildHero(theme, tt, null),
+                  const SizedBox(height: 40),
+                  Center(child: CircularProgressIndicator(color: theme.tealHighlight)),
+                ],
+              ),
+              error: (err, stack) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildHero(theme, tt, null),
+                  const SizedBox(height: 24),
+                  Text('Error: $err', style: tt.bodyMedium?.copyWith(color: theme.dangerColor)),
+                ],
+              ),
+              data: (allLeads) => _buildReport(allLeads, agentsAsync.value ?? [], theme, tt),
+            ),
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildReport(List<dynamic> allLeads, List<dynamic> agentsList, ThemeModel theme, TextTheme tt) {
+    // 1. Filter Leads by Period
+    final filteredLeads = allLeads.where((l) {
+      if (l['created_at'] == null) return false;
+      final date = DateTime.tryParse(l['created_at'].toString()) ?? DateTime.now();
+      return _isInPeriod(date, _selectedPeriod);
+    }).toList();
+
+    // 2. Calculate Stats
+    int totalLeads = filteredLeads.length;
+    int wonDeals = 0;
+    double totalRevenue = 0.0;
+
+    for (var l in filteredLeads) {
+      if (l['status']?.toString().toLowerCase() == 'won') {
+        wonDeals++;
+        final budget = l['budget_pkr'];
+        if (budget != null) {
+          totalRevenue += (budget is num) ? budget.toDouble() : (double.tryParse(budget.toString()) ?? 0.0);
+        }
+      }
+    }
+
+    double conversionRate = totalLeads > 0 ? (wonDeals / totalLeads) * 100 : 0.0;
+
+    String revenueStr = totalRevenue >= 1000000
+        ? 'Rs. ${(totalRevenue / 1000000).toStringAsFixed(2)}M'
+        : 'Rs. ${(totalRevenue / 1000).toStringAsFixed(1)}K';
+
+    Map<String, dynamic> currentStats = {
+      'revenue': revenueStr,
+      'leads': '$totalLeads',
+      'conversion': '${conversionRate.toStringAsFixed(1)}%',
+      'deals': '$wonDeals',
+    };
+
+    // 3. Calculate Top Agents
+    final Map<String, Map<String, dynamic>> agentStats = {};
+    for (var agent in agentsList) {
+      agentStats[agent['id'].toString()] = {
+        'name': agent['full_name'] ?? 'Unknown',
+        'deals': 0,
+        'revenueNum': 0.0,
+        'revenue': 'Rs. 0',
+      };
+    }
+
+    for (var l in filteredLeads) {
+      final ownerId = l['owner_id']?.toString();
+      if (ownerId != null && l['status']?.toString().toLowerCase() == 'won') {
+        if (agentStats.containsKey(ownerId)) {
+          agentStats[ownerId]!['deals'] += 1;
+          final budget = l['budget_pkr'];
+          if (budget != null) {
+            agentStats[ownerId]!['revenueNum'] += (budget is num) ? budget.toDouble() : (double.tryParse(budget.toString()) ?? 0.0);
+          }
+        }
+      }
+    }
+
+    // Convert and format agents
+    final topAgents = agentStats.values.map((a) {
+      double rev = a['revenueNum'];
+      a['revenue'] = rev >= 1000000 ? 'Rs. ${(rev / 1000000).toStringAsFixed(2)}M' : 'Rs. ${(rev / 1000).toStringAsFixed(1)}K';
+      a['target'] = (a['deals'] * 10).clamp(0, 120);
+      return a;
+    }).where((a) => a['deals'] > 0).toList();
+
+    topAgents.sort((a, b) => (b['revenueNum'] as double).compareTo(a['revenueNum'] as double));
+    final displayAgents = topAgents.take(3).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildHero(theme, tt, () => _exportReport(currentStats, displayAgents)),
+        const SizedBox(height: 24),
+        _buildKpis(currentStats, theme),
+        const SizedBox(height: 24),
+        _buildChartsSection(displayAgents, wonDeals, totalLeads, theme, tt),
+      ],
+    );
+  }
+
+  // ---------------------------------------------------------------
+  // HERO BANNER
+  // ---------------------------------------------------------------
+  Widget _buildHero(ThemeModel theme, TextTheme tt, VoidCallback? onExport) {
+    final grad = theme.blueGrad;
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: _glassBg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border(left: BorderSide(color: _tealHighlight, width: 4)),
+        gradient: grad,
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: [
+          BoxShadow(color: grad.colors.first.withValues(alpha: 0.3), blurRadius: 10, offset: const Offset(0, 4)),
+        ],
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Wrap(
+        spacing: 16,
+        runSpacing: 16,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Reports & Analytics', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: _textMain)),
+              Text('Reports & Analytics', style: tt.headlineMedium?.copyWith(color: Colors.white)),
               const SizedBox(height: 4),
-              Text('Analyze your team\'s performance and sales metrics.', style: TextStyle(color: _textMuted)),
+              Text(
+                "Analyze your team's performance and sales metrics.",
+                style: tt.bodyMedium?.copyWith(color: Colors.white.withValues(alpha: 0.85)),
+              ),
             ],
           ),
-          Row(
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Container(
                 height: 40,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 decoration: BoxDecoration(
-                  color: _bgColor,
+                  color: Colors.white.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: _borderColor),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
                 ),
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<String>(
                     value: _selectedPeriod,
-                    dropdownColor: _glassBg,
-                    style: TextStyle(color: _textMain, fontSize: 13),
-                    icon: Icon(Icons.arrow_drop_down, color: _tealHighlight),
-                    items: ['This Week', 'This Month', 'This Quarter', 'This Year'].map((String value) {
-                      return DropdownMenuItem<String>(
-                        value: value,
-                        child: Text(value),
-                      );
+                    dropdownColor: theme.glassBg,
+                    style: tt.bodyMedium,
+                    icon: const Icon(Icons.arrow_drop_down, color: Colors.white),
+                    selectedItemBuilder: (context) => _periods
+                        .map((p) => Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(p, style: tt.bodyMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w600)),
+                    ))
+                        .toList(),
+                    items: _periods.map((String value) {
+                      return DropdownMenuItem<String>(value: value, child: Text(value, style: tt.bodyMedium));
                     }).toList(),
-                    onChanged: (newValue) {
-                      setState(() {
-                        _selectedPeriod = newValue!;
-                        _currentData = _reportData[_selectedPeriod]!; // Data change
-                      });
-                    },
+                    onChanged: (newValue) => setState(() => _selectedPeriod = newValue!),
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
               ElevatedButton.icon(
-                onPressed: _downloadReport, // Download function call
+                onPressed: onExport,
                 icon: const Icon(Icons.download, size: 18),
                 label: const Text('Export Report'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _tealHighlight,
-                  foregroundColor: _bgColor,
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  backgroundColor: Colors.white,
+                  foregroundColor: grad.colors.last,
                 ),
               ),
             ],
@@ -208,97 +287,87 @@ class _ReportsPageState extends State<ReportsPage> {
     );
   }
 
-  Widget _buildKpiGrid() {
+  // ---------------------------------------------------------------
+  // KPI CARDS
+  // ---------------------------------------------------------------
+  Widget _buildKpis(Map<String, dynamic> stats, ThemeModel theme) {
     return LayoutBuilder(builder: (context, constraints) {
-      // Screen ke hisaab se card ki width tay karein
-      double cardWidth = constraints.maxWidth > 900
-          ? (constraints.maxWidth - 48) / 4 // 4 Cards in a row
-          : (constraints.maxWidth > 600
-          ? (constraints.maxWidth - 16) / 2 // 2 Cards in a row
-          : constraints.maxWidth); // 1 Card in a row
+      final w = constraints.maxWidth;
+      final double cardWidth = w > 900 ? (w - 48) / 4 : (w > 600 ? (w - 16) / 2 : w);
 
       return Wrap(
         spacing: 16,
         runSpacing: 16,
         children: [
-          SizedBox(width: cardWidth, child: _buildKpiCard('Total Revenue', _currentData['revenue'], 'vs last period', _goldLight)),
-          SizedBox(width: cardWidth, child: _buildKpiCard('Total Leads', _currentData['leads'], 'vs last period', _tealHighlight)),
-          SizedBox(width: cardWidth, child: _buildKpiCard('Conversion Rate', _currentData['conversion'], 'vs last period', AppThemes.current.dangerColorAccent)),
-          // Hardcoded Colors.blueAccent ko hata kar successColor laga diya hai
-          SizedBox(width: cardWidth, child: _buildKpiCard('Deals Won', _currentData['deals'], 'vs Target', AppThemes.current.successColor)),
+          AppKpiCard(
+            title: 'Total Revenue',
+            value: stats['revenue'],
+            icon: Icons.payments,
+            gradient: theme.orangeGrad,
+            trendText: _selectedPeriod,
+            trendIcon: null,
+            width: cardWidth,
+          ),
+          AppKpiCard(
+            title: 'Total Leads',
+            value: stats['leads'],
+            icon: Icons.people_alt,
+            gradient: theme.blueGrad,
+            trendText: _selectedPeriod,
+            trendIcon: null,
+            width: cardWidth,
+          ),
+          AppKpiCard(
+            title: 'Conversion Rate',
+            value: stats['conversion'],
+            icon: Icons.trending_up,
+            gradient: theme.purpleGrad,
+            trendText: _selectedPeriod,
+            trendIcon: null,
+            width: cardWidth,
+          ),
+          AppKpiCard(
+            title: 'Deals Won',
+            value: stats['deals'],
+            icon: Icons.emoji_events,
+            gradient: theme.greenGrad,
+            trendText: _selectedPeriod,
+            trendIcon: null,
+            width: cardWidth,
+          ),
         ],
       );
     });
   }
 
-  Widget _buildKpiCard(String title, String value, String subtitle, Color color) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: _glassBg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _borderColor),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            title.toUpperCase(),
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _textMuted, letterSpacing: 1.0),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            value,
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: _textMain),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            subtitle,
-            style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w600),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildChartsSection() {
+  // ---------------------------------------------------------------
+  // CHART + LEADERBOARD PANELS
+  // ---------------------------------------------------------------
+  Widget _buildChartsSection(List<Map<String, dynamic>> agents, int wonDeals, int totalLeads, ThemeModel theme, TextTheme tt) {
     return LayoutBuilder(builder: (context, constraints) {
       final isWide = constraints.maxWidth > 800;
 
-      Widget chartCard = Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: _glassBg,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: _borderColor),
-        ),
+      final Widget chartPanel = AppPanel(
+        title: 'Sales Performance ($_selectedPeriod)',
+        headerIcon: Icons.bar_chart,
+        headerGradient: theme.blueGrad,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Sales Performance ($_selectedPeriod)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: _textMain)),
-            const SizedBox(height: 4),
-            Text('Revenue trend over time', style: TextStyle(fontSize: 12, color: _textMuted)),
-            const SizedBox(height: 30),
+            Text('Revenue trend over time', style: tt.bodySmall),
+            const SizedBox(height: 24),
             SizedBox(
               height: 200,
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
-                  // Hardcoded blue colors hata kar theme colors lagaye hain
-                  _buildBar('P1', _currentData['chart'][0], _tealHighlight.withValues(alpha: 0.5)),
-                  _buildBar('P2', _currentData['chart'][1], _tealHighlight.withValues(alpha: 0.7)),
-                  _buildBar('P3', _currentData['chart'][2], _tealHighlight.withValues(alpha: 0.8)),
-                  _buildBar('P4', _currentData['chart'][3], _tealHighlight),
-                  _buildBar('P5', _currentData['chart'][4], _tealHighlight),
-                  _buildBar('P6', _currentData['chart'][5], _goldLight),
+                  _buildBar('P1', 0.3, theme.tealHighlight, tt),
+                  _buildBar('P2', 0.5, theme.successColor, tt),
+                  _buildBar('P3', 0.4, theme.goldLight, tt),
+                  _buildBar('P4', wonDeals > 0 ? 0.8 : 0.1, theme.dangerColor, tt),
+                  _buildBar('P5', totalLeads > 0 ? 0.9 : 0.1, theme.tealHighlight, tt),
+                  _buildBar('P6', 1.0, theme.goldLight, tt),
                 ],
               ),
             ),
@@ -306,65 +375,70 @@ class _ReportsPageState extends State<ReportsPage> {
         ),
       );
 
-      Widget leaderboardCard = Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: _glassBg,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: _borderColor),
-        ),
+      final Widget leaderboardPanel = AppPanel(
+        title: 'Top Performing Agents',
+        headerIcon: Icons.military_tech,
+        headerGradient: theme.purpleGrad,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Top Performing Agents', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: _textMain)),
-            const SizedBox(height: 4),
-            Text('Ranked by revenue ($_selectedPeriod)', style: TextStyle(fontSize: 12, color: _textMuted)),
-            const SizedBox(height: 20),
-            ...(_currentData['agents'] as List).map((agent) {
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            CircleAvatar(
-                              radius: 14,
-                              backgroundColor: _tealHighlight.withValues(alpha: 0.2),
-                              child: Text(agent['name'][0], style: TextStyle(color: _tealHighlight, fontSize: 12, fontWeight: FontWeight.bold)),
+            Text('Ranked by revenue ($_selectedPeriod)', style: tt.bodySmall),
+            const SizedBox(height: 16),
+            if (agents.isEmpty)
+              Text('No won deals in this period.', style: tt.bodyMedium?.copyWith(color: theme.textMuted))
+            else
+              ...agents.map((agent) {
+                final String name = agent['name'].toString();
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: theme.surfaceSubtle,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 14,
+                            backgroundColor: theme.tealHighlight.withValues(alpha: 0.15),
+                            child: Text(
+                              name.isNotEmpty ? name[0] : '?',
+                              style: tt.labelSmall?.copyWith(color: theme.tealHighlight, fontWeight: FontWeight.bold),
                             ),
-                            const SizedBox(width: 10),
-                            Text(agent['name'], style: TextStyle(fontWeight: FontWeight.bold, color: _textMain, fontSize: 13)),
-                          ],
-                        ),
-                        Text(agent['revenue'], style: TextStyle(fontWeight: FontWeight.bold, color: _goldLight, fontSize: 13)),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text('${agent['deals']} Deals Won', style: TextStyle(fontSize: 11, color: _textMuted)),
-                        Text('${agent['target']}% Target', style: TextStyle(fontSize: 11, color: _tealHighlight)),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                        value: agent['target'] / 120, // Max target 120% assume kiya
-                        backgroundColor: _bgColor,
-                        valueColor: AlwaysStoppedAnimation<Color>(_tealHighlight),
-                        minHeight: 6,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: tt.bodyMedium?.copyWith(fontWeight: FontWeight.bold)),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(agent['revenue'], style: tt.bodyMedium?.copyWith(fontWeight: FontWeight.bold, color: theme.goldLight)),
+                        ],
                       ),
-                    ),
-                  ],
-                ),
-              );
-            }).toList(),
+                      const SizedBox(height: 8),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text('${agent['deals']} Deals Won', style: tt.labelSmall),
+                          Text('${agent['target']}% Target', style: tt.labelSmall?.copyWith(color: theme.tealHighlight)),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: LinearProgressIndicator(
+                          value: (agent['target'] as num) / 120.0,
+                          backgroundColor: theme.borderColor,
+                          valueColor: AlwaysStoppedAnimation<Color>(theme.tealHighlight),
+                          minHeight: 6,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
           ],
         ),
       );
@@ -373,24 +447,20 @@ class _ReportsPageState extends State<ReportsPage> {
         return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(flex: 3, child: chartCard),
+            Expanded(flex: 3, child: chartPanel),
             const SizedBox(width: 16),
-            Expanded(flex: 2, child: leaderboardCard),
+            Expanded(flex: 2, child: leaderboardPanel),
           ],
         );
       } else {
         return Column(
-          children: [
-            chartCard,
-            const SizedBox(height: 16),
-            leaderboardCard,
-          ],
+          children: [chartPanel, const SizedBox(height: 16), leaderboardPanel],
         );
       }
     });
   }
 
-  Widget _buildBar(String label, double heightFactor, Color color) {
+  Widget _buildBar(String label, double heightFactor, Color color, TextTheme tt) {
     return Column(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
@@ -404,7 +474,7 @@ class _ReportsPageState extends State<ReportsPage> {
           ),
         ),
         const SizedBox(height: 8),
-        Text(label, style: TextStyle(fontSize: 11, color: _textMuted, fontWeight: FontWeight.bold)),
+        Text(label, style: tt.labelSmall?.copyWith(fontWeight: FontWeight.bold)),
       ],
     );
   }
