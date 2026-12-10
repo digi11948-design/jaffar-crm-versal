@@ -1,0 +1,7 @@
+﻿{
+  "name": "jaffar-crm",
+  "version": "1.0.0",
+  "scripts": {
+    "build": "git clone https://github.com/flutter/flutter.git -b stable --depth 1 && export PATH=\"$PATH:$PWD/flutter/bin\" && flutter config --enable-web && flutter build web --release --base-href \"/\""
+  }
+}
